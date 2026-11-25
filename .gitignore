@@ -1,0 +1,35 @@
+# --- data: kept on the project drive, not in git ---
+*.parquet
+*.gpkg
+*.gpkg-*
+*.tif
+*.tiff
+*.zip
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.sbn
+*.sbx
+*.qgz
+*.qgs
+*.qix
+NVE_20oct2026/
+# QGIS layer metadata (XML), not Quarto
+kraftlinje_aoi.qmd
+
+# --- python / quarto ---
+__pycache__/
+.venv/
+venv/
+.ipynb_checkpoints/
+*_files/
+.quarto/
+
+# --- documents / OS files ---
+*.docx
+*.doc
+*.pdf
+Thumbs.db
+.DS_Store

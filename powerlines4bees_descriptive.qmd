@@ -1,0 +1,301 @@
+---
+title: "powerlines4bees: powerline data and clearing area"
+subtitle: "Methods log and descriptive statistics"
+author: "Megan Nowell"
+date: last-modified
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    code-tools: true
+    fig-width: 9
+execute:
+  echo: false
+  warning: false
+jupyter: python3
+---
+
+```{python}
+#| label: setup
+from pathlib import Path
+import pandas as pd
+from IPython.display import Markdown
+
+PIC = Path("pictures")
+
+def md(df, **kw):
+    df = df.copy()
+    for c in df.select_dtypes("integer").columns:   # keep counts as whole numbers
+        df[c] = df[c].map("{:,}".format)
+    return Markdown(df.to_markdown(colalign=["left"] + ["right"] * df.shape[1], **kw))
+
+def show_code(path):
+    """Print a script as a code block, so the report always shows the code that was run."""
+    return Markdown(f"```python\n{Path(path).read_text()}\n```")
+
+line_cls = pd.read_csv(PIC / "summary_by_voltage_class.csv", index_col=0)
+line_cls_aoi = pd.read_csv(PIC / "summary_by_voltage_class_aoi_clipped.csv", index_col=0)
+clean = pd.read_csv(PIC / "clean_fragments_summary.csv").iloc[0]
+corr = pd.read_csv(PIC / "corridor_area_by_voltage_class.csv", index_col=0)
+corr_lvl = pd.read_csv(PIC / "corridor_area_by_grid_level.csv", index_col=0)
+corr_own = pd.read_csv(PIC / "corridor_area_by_owner.csv", index_col=0)
+patch = pd.read_csv(PIC / "corridor_patch_size_stats.csv", index_col=0).iloc[:, 0]
+tot = corr.loc["Total"]
+AOI_KM2 = 60490.47
+```
+
+# Purpose
+
+This project looks at management measures that could raise wild bee species richness in powerline clearings. This document records how the powerline data were prepared and how clearing (corridor) areas were derived, along with descriptive statistics for both.
+
+It is updated as the analysis develops. Every number and figure comes from the scripts in `scripts/`, and their full code is in the [appendix](#sec-code).
+
+# Data
+
+| Dataset | Source | Notes |
+|---|---|---|
+| `kraftlinje_aoi.parquet` | NVE Kraftnett, overhead lines (`EL_Luftlinje`), downloaded 2026-10-20 (NVEs nedlastningsløsning) | All lines that intersect the AOI, not clipped. 56,584 features (MultiLineString Z) |
+| `aoi.shp` | Study area | One polygon, `{python} f"{AOI_KM2:,.0f}"` km² |
+
+All data are in ETRS89 / UTM zone 32N (EPSG:25832). Lengths and areas are planar and 2D (the Z values are ignored).
+
+# Workflow
+
+```{mermaid}
+flowchart LR
+  A[kraftlinje_aoi.parquet] --> B[1. explore_powerlines.py<br/>descriptive line stats]
+  A --> C[2. clean_fragments.py<br/>remove small isolated fragments]
+  C --> D[kraftlinje_aoi_clean.shp]
+  D --> E[3. corridor_stats.py<br/>buffer, clip to AOI, dissolve]
+  F[aoi.shp] --> B & E
+  E --> G[kraftlinje_corridors.gpkg<br/>+ area stats and figures]
+```
+
+# Step 1: Descriptive statistics of the powerlines
+
+Script: `scripts/explore_powerlines.py`.
+
+Each feature in the NVE layer is treated as a *segment*. To describe the data, voltages (`spenningkV`) are grouped into six broad classes. These are **not** the corridor-width classes used in Step 3.
+
+## Whole lines (not clipped)
+
+```{python}
+md(line_cls[["n_segments", "total_km", "median_m", "p10_m", "p90_m", "max_m", "share_of_length_pct"]].astype({"n_segments": int})
+   .round(1), floatfmt=",.1f")
+```
+
+![Line length and number of segments by voltage class](pictures/01_length_and_count_by_voltage_class.png)
+
+![Total length for each recorded voltage](pictures/02_length_by_kV_value.png)
+
+![Segment length distribution](pictures/03_segment_length_histogram.png)
+
+![Cumulative share of segments and of length](pictures/05_cumulative_length_vs_segment_length.png)
+
+![Map of lines by voltage class](pictures/08_map_by_voltage_class.png)
+
+![Commissioning year (only partly recorded)](pictures/09_length_by_commissioning_year.png)
+
+## Clipped to the AOI
+
+The layer contains every line that touches the AOI, so long transmission lines run well outside it. After clipping, the total is `{python} f"{line_cls_aoi.total_km.sum():,.0f}"` km, compared with `{python} f"{line_cls.total_km.sum():,.0f}"` km before. Most of the difference is in the 300 and 420 kV classes.
+
+```{python}
+md(line_cls_aoi[["n_segments", "total_km", "median_m", "p90_m", "max_m", "share_of_length_pct"]].astype({"n_segments": int})
+   .round(1), floatfmt=",.1f")
+```
+
+::: {.panel-tabset}
+## Length and count
+![](pictures/01_length_and_count_by_voltage_class_aoi_clipped.png)
+
+## Segment length
+![](pictures/04_segment_length_by_voltage_class_boxplot_aoi_clipped.png)
+
+## Grid level
+![](pictures/06_length_by_grid_level_aoi_clipped.png)
+
+## Owner
+![](pictures/07_length_by_owner_aoi_clipped.png)
+:::
+
+**Data notes**
+
+- Some segments are extremely short: 645 are under 1 m and the shortest is 3 mm. These are most likely digitising artefacts.
+- `nettnivaa` is empty for grid level 3. Labelling it *Distribusjonsnett* is an assumption.
+- The commissioning year (`driftsatt`) is recorded for only about 54% of the line length.
+
+# Step 2: Removing small disconnected fragments
+
+Script: `scripts/clean_fragments.py`.
+
+Viewing the data in QGIS showed small stubs that are not connected to any other line. For example, `lokalID` {3E8BDBCF-…}, {0C2D8B3C-…} and {7BFA3658-…} are about 5 m stubs stacked on the same spot, about 115 m from the nearest line.
+
+**Method**
+
+1. Segments within `{python} f"{clean.snap_tol_m:g}"` m of each other count as connected. Connected groups are found as the connected components of that neighbour graph.
+2. A group is removed if its **total** length is under `{python} f"{clean.min_group_len_m:g}"` m.
+
+Being disconnected is not enough on its own to remove a group. The layer splits into `{python} f"{clean.n_groups:,.0f}"` separate groups, because overhead lines stop wherever the line goes underground, and underground cable is not in this layer. Many real overhead stretches therefore look isolated. The 50 m cutoff is shorter than a typical span between poles, so only pieces too short to be a real line are removed.
+
+| Cutoff | Groups removed | Segments | Length |
+|---|---|---|---|
+| 25 m | 24 | 27 | 0.2 km |
+| **50 m (used)** | **50** | **76** | **1.3 km** |
+| 100 m | 123 | 155 | 6.7 km |
+| 250 m | 438 | 577 | 64 km |
+
+: Sensitivity of the cutoff (1 m snap tolerance)
+
+**Result:** `{python} f"{clean.removed_segments:,.0f}"` segments in `{python} f"{clean.removed_groups:,.0f}"` groups were removed (`{python} f"{clean.removed_m:,.0f}"` m in total). `{python} f"{clean.kept_segments:,.0f}"` segments (`{python} f"{clean.kept_km:,.0f}"` km) remain.
+
+The removed pieces are saved in `kraftlinje_aoi_removed_fragments.shp` so they can be checked visually. The output files contain `grp_id`, `grp_len_m` and `grp_nseg`, so a different cutoff can be applied in QGIS.
+
+# Step 3: Corridor (clearing) widths
+
+## Field measurement on imagery
+
+The NVE Kraftlinje centreline layer was overlaid on Google satellite imagery in QGIS. At visually inspected locations, the width of the visible clearing was measured from edge to edge, perpendicular to the line. The measured widths were grouped by voltage (`spenningkV`), and each width was halved to give the buffer distance on either side of the centreline.
+
+| Voltage range or class | Total corridor width | QGIS buffer per side |
+|---|---|---|
+| Below 10 kV | 3–5 m | 1.5–2.5 m |
+| 11–22 kV | 10–15 m | 5–7.5 m |
+| 24 or 73 kV | 15–20 m | 7.5–10 m |
+| 45–50 kV | 15–30 m | 7.5–15 m |
+| 66, 132 or 300 kV | 30 m | 15 m |
+| 420 kV | 40 m | 20 m |
+
+: Measured clearing widths
+
+## Decisions (2026-11-25)
+
+- **Ranges:** where a class gives a range, the **upper** value is used.
+- **73 kV** is its own class with 10 m per side. It was measured together with 24 kV, but it is unclear why it would be narrower than 66 kV. It should be checked with more measurements.
+- **Voltages not covered by the measured classes**
+  - 10 kV and 22.798 kV are assigned to the 10–22 kV class.
+  - 55 and 60 kV get 15 m per side, which matches both the 45–50 kV upper value and 66 kV.
+  - 145 kV is treated like 132 kV.
+- **The one segment with no voltage** is excluded.
+- **Overlaps:** where corridors overlap, the buffers are dissolved so the ground is counted once. The overlap is assigned to the **highest-voltage** class. Within a class, it goes to the owner with the most line length.
+
+| Class | kV values | Buffer per side | Total width |
+|---|---|---|---|
+| < 10 kV | 5, 6, 6.6, 8.7, 9.5 | 2.5 m | 5 m |
+| 10–22 kV | 10, 11, 12, 17, 18, 20, 21, 22, 22.798 | 7.5 m | 15 m |
+| 24 kV | 24 | 10 m | 20 m |
+| 73 kV | 73 | 10 m | 20 m |
+| 45–60 kV | 45, 47, 50, 55, 60 | 15 m | 30 m |
+| 66–300 kV | 66, 132, 145, 300 | 15 m | 30 m |
+| 420 kV | 420 | 20 m | 40 m |
+
+: Buffer classes used
+
+## Buffering
+
+- Lines come from `kraftlinje_aoi_clean.shp` and are forced to 2D.
+- Buffers use round caps and joins (`quad_segs = 4`).
+- Buffers are made **before** clipping to the AOI, so corridors at the boundary are cut correctly.
+- Dissolving is done for each class × grid level × owner group, then overlaps are resolved by priority, from 420 kV down to below 10 kV.
+
+Outputs in `kraftlinje_corridors.gpkg`:
+
+| Layer | Contents |
+|---|---|
+| `corridors_by_class` | One dissolved polygon per class |
+| `corridors_by_class_level_owner` | Polygons with no overlaps, split by class, grid level and owner |
+| `corridor_patches` | Contiguous clearing patches, all classes merged |
+
+# Step 4: Clearing area
+
+Script: `scripts/corridor_stats.py`.
+
+The total powerline clearing area in the AOI is **`{python} f"{tot.area_ha:,.0f}"` ha** (`{python} f"{tot.area_ha / 100:,.0f}"` km²). That is **`{python} f"{100 * tot.area_ha / 100 / AOI_KM2:.2f}"`%** of the AOI, from `{python} f"{tot.line_km:,.0f}"` km of line.
+
+Dissolving overlaps removed `{python} f"{tot.overlap_removed_ha:,.0f}"` ha, which is `{python} f"{100 * tot.overlap_removed_ha / tot.nominal_area_ha:.1f}"`% of the summed per-segment buffers.
+
+## By voltage class
+
+```{python}
+t = corr[["line_km", "buffer_per_side_m", "nominal_area_ha", "area_ha", "overlap_removed_ha",
+          "share_of_length_pct", "share_of_area_pct", "ha_per_km"]].copy()
+t.columns = ["Line km", "Buffer/side (m)", "Summed buffers (ha)", "Area (ha)", "Overlap removed (ha)",
+             "% of length", "% of area", "ha per km"]
+md(t, floatfmt=",.1f")
+```
+
+![Clearing area by voltage class](pictures/corridor_01_area_by_voltage_class.png)
+
+- The 10–22 kV distribution lines are about half of the line length, but `{python} f"{corr.loc['10–22 kV','share_of_area_pct']:.0f}"`% of the clearing area.
+- The 420 kV lines are `{python} f"{corr.loc['420 kV','share_of_length_pct']:.1f}"`% of the length and `{python} f"{corr.loc['420 kV','share_of_area_pct']:.1f}"`% of the area.
+
+![Overlap removed by dissolving](pictures/corridor_02_overlap_by_voltage_class.png)
+
+The overlap is largest in the 45–60 kV and 66–300 kV classes. Those lines often share a corridor with each other, or with a higher-voltage line.
+
+## By grid level and owner
+
+::: {.panel-tabset}
+## Grid level
+![](pictures/corridor_03_area_by_grid_level.png)
+
+```{python}
+md(corr_lvl.round(1), floatfmt=",.1f")
+```
+
+## Owner
+![](pictures/corridor_04_area_by_owner.png)
+
+```{python}
+md(corr_own.head(15).round(1), floatfmt=",.1f")
+```
+:::
+
+## Contiguous patches
+
+All the clearings form `{python} f"{patch['count']:,.0f}"` contiguous patches. The median patch is `{python} f"{patch['50%']:.2f}"` ha, and 90% are smaller than `{python} f"{patch['90%']:.1f}"` ha. The largest patch is `{python} f"{patch['max']:,.0f}"` ha: the connected main grid.
+
+Because a "patch" can be a whole connected network, these sizes describe how connected the clearings are rather than habitat patch size.
+
+![Patch size distribution](pictures/corridor_05_patch_size_distribution.png)
+
+## Spatial pattern
+
+![Clearing cover per 5 km cell, with a detail window](pictures/corridor_06_cover_map_and_detail.png)
+
+# Open questions and caveats
+
+- The widths come from a limited number of visually inspected sites. Using the upper value of each range gives an upper-end estimate of clearing area.
+- 73 kV and the unmeasured voltages (10, 55, 60 and 145 kV) need checking against the imagery.
+- The NVE layer contains only overhead lines. Underground cable has no clearing and is not included.
+- The clearing area is a nominal corridor. It does not account for where the clearing has grown back, or where the line crosses water, farmland or built-up areas that were never forest.
+
+# Code {#sec-code}
+
+The scripts are shown exactly as they were last run.
+
+::: {.callout-note collapse="true"}
+## `scripts/explore_powerlines.py`
+```{python}
+#| output: asis
+print(show_code("scripts/explore_powerlines.py").data)
+```
+:::
+
+::: {.callout-note collapse="true"}
+## `scripts/clean_fragments.py`
+```{python}
+#| output: asis
+print(show_code("scripts/clean_fragments.py").data)
+```
+:::
+
+::: {.callout-note collapse="true"}
+## `scripts/corridor_stats.py`
+```{python}
+#| output: asis
+print(show_code("scripts/corridor_stats.py").data)
+```
+:::
