@@ -1,0 +1,462 @@
+---
+title: "Making map layers available for wild-bee-friendly management of powerline clearings in south-eastern Norway"
+subtitle: "Tilgjengeliggjøring og dokumentering av kartlag for villbie-vennlig skjøtsel i kraftgater på Sørøstlandet"
+author:
+  - name: Megan Nowell
+    affiliations:
+      - name: Norsk institutt for naturforskning (NINA)
+date: today
+lang: en
+number-sections: false   # headings are numbered by hand
+format:
+  gfm:
+    output-file: README.md
+    toc: true
+    toc-depth: 2
+    echo: false
+  html:
+    code-fold: true
+    toc: true
+    toc-depth: 3
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+  cache: false
+lightbox: true
+---
+
+```{r setup}
+#| include: false
+source(here::here("_common.R"))
+library(knitr)
+library(kableExtra)
+library(patchwork)
+library(terra)
+opts_chunk$set(fig.path = "img/", dev = "ragg_png", dpi = 150)
+
+# code shown in the Method section is read from the scripts in code/
+for (f in list.files(here("code"), pattern = "\\.R$", full.names = TRUE)) read_chunk(f)
+
+aoi       <- st_read(path_aoi, quiet = TRUE)
+aoi_km2   <- as.numeric(sum(st_area(aoi))) / 1e6
+lines_raw <- readRDS(file.path(dir_derived, "lines_aoi.rds"))
+lines_in  <- readRDS(file.path(dir_derived, "lines_aoi_clip.rds"))
+segments  <- readRDS(file.path(dir_derived, "segments_area.rds"))
+by_class  <- read_csv(file.path(dir_tables, "corridor_by_class.csv"), show_col_types = FALSE) |>
+  mutate(kv_class = factor(kv_class, levels = levels(corridor_classes$kv_class))) |>
+  arrange(kv_class)
+frag      <- read_csv(file.path(dir_tables, "fragments_summary.csv"), show_col_types = FALSE)
+frag_sens <- read_csv(file.path(dir_tables, "fragments_sensitivity.csv"), show_col_types = FALSE)
+
+fmt  <- function(x, d = 0) format(round(x, d), big.mark = ",", nsmall = d)
+tot_daa  <- sum(by_class$area_daa)
+tot_km   <- sum(by_class$line_km)
+
+# bar charts of line length and clearing area side by side
+measure_labels <- c(len_km = "Line length (km)", area_daa = "Clearing area (daa)")
+summarise_measures <- function(df, ...) {
+  df |>
+    group_by(...) |>
+    summarise(len_km = sum(len_in_aoi_m, na.rm = TRUE) / 1000,
+              area_daa = sum(area_m2) / 1000, .groups = "drop")
+}
+plot_measures <- function(df, y, fill = NULL, fill_values = NULL) {
+  long <- df |>
+    pivot_longer(c(len_km, area_daa), names_to = "measure") |>
+    mutate(measure = factor(measure_labels[measure], levels = measure_labels))
+  bars <- if (is.null(fill_values)) {
+    geom_col(fill = col_blue, width = 0.7)
+  } else {
+    geom_col(aes(fill = {{ fill }}), width = 0.7)
+  }
+  ggplot(long, aes(value, {{ y }})) +
+    bars +
+    geom_text(aes(label = lab_num(round(value))), hjust = -0.1, size = 3, colour = col_ink2) +
+    facet_wrap(~measure, scales = "free_x") +
+    scale_x_continuous(labels = lab_num, expand = expansion(mult = c(0, 0.22)),
+                       breaks = breaks_extended(4)) +
+    { if (!is.null(fill_values)) scale_fill_manual(values = fill_values) } +
+    labs(x = NULL, y = NULL) +
+    theme(panel.grid.major.y = element_blank(), legend.position = "none",
+          panel.spacing.x = unit(2, "lines"), plot.margin = margin(5, 20, 5, 5))
+}
+
+# owner names: title case, but keep company-form abbreviations in capitals
+tidy_owner <- function(x) {
+  str_to_title(x) |>
+    str_replace_all("\\b(As|Asa|Sf|Da|Ba|Ks|Ans)\\b", \(m) toupper(m)) |>
+    str_replace("Owners\\)$", "owners)")
+}
+```
+
+:::: {.content-visible when-format="gfm"}
+::: callout-note
+This page is generated from [`PolliNVE.qmd`](PolliNVE.qmd). Do not edit `README.md` directly. To update it, run `pixi run analysis` (the scripts in [`code/`](code/)) and then `pixi run render`.
+:::
+::::
+
+| | |
+|:---|:---|
+| **Full project name** | Tilgjengeliggjøring og dokumentering av kartlag for villbie-vennlig skjøtsel i kraftgater på Sørøstlandet |
+| **Principal investigator (NINA)** | Markus A.K. Sydenham |
+| **Contractor** | NVE (Randi Osen) |
+| **Analysis by** | Megan Nowell (NINA) |
+
+## 1. Introduction
+
+<!--# Written by Megan Nowell -->
+
+*To be written.*
+
+## 2. Data sources
+
+### 2.1 Powerlines
+
+The powerlines come from NVE's *Kraftnett* dataset, which contains the centrelines of overhead powerlines (`EL_Luftlinje`). It was downloaded on `r format(nve_download_date, "%d %B %Y")` from NVE's download service ([NVE Nedlastning](https://nedlasting.nve.no/gis/)). We kept every segment that intersects the study area.
+
+```{r tbl-sources}
+#| tbl-cap: 'Input data.'
+#| code-summary: 'Code for table.'
+tribble(
+  ~Dataset, ~Source, ~Details,
+  "Kraftnett, Kraftlinje (overhead powerlines)", "NVE, downloaded 2026-10-20",
+  sprintf("Line segments, ETRS89 / UTM 32N. %s of %s segments intersect the AOI",
+          fmt(nrow(lines_raw)), "146,053"),
+  "Study area (AOI)", "NINA", sprintf("1 polygon, %s km²", fmt(aoi_km2)),
+  "Predicted management effects", "NINA",
+  "Raster with 5 bands, 50 m cells, WGS 84 / UTM 33N (see 2.3)"
+) |> kable()
+```
+
+The layer contains `r fmt(nrow(lines_raw))` segments. Together they are `r fmt(sum(lines_raw$len_m) / 1000)` km long, of which `r fmt(sum(lines_in$len_m) / 1000)` km lie inside the study area. Lines that cross the boundary are cut at the AOI before any length or area is calculated. @fig-map shows the lines by the voltage classes used for the clearing widths (section 2.4).
+
+```{r fig-map}
+#| fig-cap: 'Overhead powerlines in the study area, by voltage class. Line widths are exaggerated for the higher voltages. Data: NVE Kraftnett, 2026-10-20.'
+#| fig-width: 8
+#| fig-height: 9
+#| code-summary: 'Code for figure.'
+lines_in |>
+  filter(!is.na(kv_class)) |>
+  arrange(kv_class) |>
+  ggplot() +
+  geom_sf(data = aoi, fill = NA, colour = col_ink2, linewidth = 0.4) +
+  geom_sf(aes(colour = kv_class, linewidth = kv_class)) +
+  scale_colour_manual(values = class_cols, name = "Voltage class") +
+  scale_linewidth_manual(values = c(0.15, 0.15, 0.2, 0.4, 0.4, 0.6, 0.8), name = "Voltage class") +
+  coord_sf(datum = st_crs(aoi)) +
+  theme(legend.position = "right", axis.text = element_blank(),
+        panel.grid.major = element_blank(), panel.grid.minor = element_blank())
+```
+
+### 2.2 Study area
+
+The study area (AOI) is a `r fmt(aoi_km2)` km² polygon covering south-eastern Norway (`data/aoi.shp`, ETRS89 / UTM zone 32N).
+
+### 2.3 Predicted management effects
+
+```{r mgmt-raster}
+#| include: false
+mgmt <- rast(path_mgmt_tif)
+```
+
+`Predicted management effects.tif` is a raster with `r nlyr(mgmt)` bands. The cells are `r res(mgmt)[1]` m and the CRS is `r crs(mgmt, describe = TRUE)$name` (EPSG:`r crs(mgmt, describe = TRUE)$code`). That is a different CRS from the powerline data, so the raster has to be reprojected before the two are combined.
+
+```{r tbl-mgmt}
+#| tbl-cap: 'Bands in *Predicted management effects.tif*. The descriptions are to be completed.'
+#| code-summary: 'Code for table.'
+tibble(
+  Band = seq_len(nlyr(mgmt)),
+  Name = names(mgmt),
+  Min  = round(minmax(mgmt)[1, ], 2),
+  Max  = round(minmax(mgmt)[2, ], 2),
+  Description = ""
+) |> kable()
+```
+
+### 2.4 Powerline clearing widths
+
+The NVE layer only holds the centreline of each powerline, so the width of the clearing had to be estimated. We overlaid the Kraftlinje layer on Google satellite imagery in QGIS (@fig-imagery). At visually inspected locations, we measured the width of the visible clearing from edge to edge, perpendicular to the line. The widths were grouped by voltage (`spenningkV`), and each was halved to give the buffer distance on either side of the centreline (@tbl-widths-measured).
+
+```{r fig-imagery}
+#| fig-cap: 'Examples of powerline clearings on satellite imagery, with the NVE centrelines and their voltage in yellow. Imagery: © Google.'
+#| fig-subcap:
+#|   - '22 kV'
+#|   - '66 kV'
+#|   - '132 kV (two parallel lines)'
+#|   - '300 kV'
+#| layout-ncol: 2
+#| code-summary: 'Code for figure.'
+include_graphics(c("pictures/data_exploration/22kv.jpeg", "pictures/data_exploration/66kV.jpeg",
+                   "pictures/data_exploration/132kv.jpeg", "pictures/data_exploration/300kv.jpeg"))
+```
+
+```{r fig-intersection}
+#| fig-cap: 'Where several lines meet (here, near a power station), their clearings overlap. When the corridors are dissolved, overlapping ground is only counted once. Imagery: © Google.'
+#| out-width: 80%
+#| code-summary: 'Code for figure.'
+include_graphics("pictures/data_exploration/intersection_labelled.jpeg")
+```
+
+```{r tbl-widths-measured}
+#| tbl-cap: 'Clearing widths measured on satellite imagery.'
+#| code-summary: 'Code for table.'
+tribble(
+  ~`Voltage range or class`, ~`Total corridor width`, ~`QGIS buffer per side`,
+  "Below 10 kV", "3–5 m", "1.5–2.5 m",
+  "11–22 kV", "10–15 m", "5–7.5 m",
+  "24 or 73 kV", "15–20 m", "7.5–10 m",
+  "45–50 kV", "15–30 m", "7.5–15 m",
+  "66, 132 or 300 kV", "30 m", "15 m",
+  "420 kV", "40 m", "20 m"
+) |> kable()
+```
+
+To use the measurements, we made the following decisions on 25 November 2026:
+
+- Where a class has a range of widths, the **upper value** is used.
+- 73 kV is treated as **its own class**, with 10 m per side. It was measured together with 24 kV, but it is unclear why it would be narrower than 66 kV.
+- Some voltages had not been measured. They were assigned as follows:
+  - 10 kV and 22.798 kV join the 10–22 kV class.
+  - 55 and 60 kV get 15 m per side.
+  - 145 kV is treated like 132 kV.
+- The one segment with no voltage is excluded.
+
+@tbl-widths shows the resulting classes.
+
+```{r tbl-widths}
+#| tbl-cap: 'Voltage classes and buffer distances used for the clearings.'
+#| code-summary: 'Code for table.'
+corridor_classes |>
+  transmute(`Voltage class` = kv_class, `kV values (spenningkV)` = kv_values,
+            `Buffer per side (m)` = half_width_m, `Total width (m)` = 2 * half_width_m) |>
+  kable()
+```
+
+### 2.5 Line length and clearing area
+
+Within the study area, the powerline clearings cover **`r fmt(tot_daa)` daa** (dekar; 1 daa = 1,000 m²). That is `r fmt(100 * tot_daa / 1000 / aoi_km2, 2)` % of the AOI, from `r fmt(tot_km)` km of line (@fig-class).
+
+```{r fig-class}
+#| fig-cap: 'Line length and clearing area in the study area, by voltage class (buffer per side in brackets).'
+#| fig-width: 10
+#| fig-height: 4
+#| code-summary: 'Code for figure.'
+segments |>
+  summarise_measures(kv_class) |>
+  left_join(corridor_classes |> select(kv_class, half_width_m), by = "kv_class") |>
+  mutate(label = fct_rev(fct_inorder(sprintf("%s (%s m)", kv_class, half_width_m)))) |>
+  plot_measures(label, fill = kv_class, fill_values = class_cols)
+```
+
+```{r fig-kv}
+#| fig-cap: 'Line length and clearing area for each recorded voltage, grouped by voltage class.'
+#| fig-width: 10
+#| fig-height: 8
+#| code-summary: 'Code for figure.'
+segments |>
+  summarise_measures(kv_class, kV) |>
+  pivot_longer(c(len_km, area_daa), names_to = "measure") |>
+  mutate(measure = factor(measure_labels[measure], levels = measure_labels),
+         kV = fct_rev(factor(format(kV, drop0trailing = TRUE, trim = TRUE),
+                             levels = format(sort(unique(kV)), drop0trailing = TRUE, trim = TRUE)))) |>
+  ggplot(aes(value, kV, fill = kv_class)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = lab_num(round(value))), hjust = -0.1, size = 2.8, colour = col_ink2) +
+  facet_grid(kv_class ~ measure, scales = "free", space = "free_y", switch = "y") +
+  scale_fill_manual(values = class_cols, guide = "none") +
+  scale_x_continuous(labels = lab_num, expand = expansion(mult = c(0, 0.25))) +
+  labs(x = NULL, y = NULL) +
+  theme(panel.grid.major.y = element_blank(), strip.placement = "outside",
+        strip.text.y.left = element_text(angle = 0, hjust = 1))
+```
+
+```{r fig-level}
+#| fig-cap: 'Line length and clearing area by grid level (nveNettniv).'
+#| fig-width: 10
+#| fig-height: 3.5
+#| code-summary: 'Code for figure.'
+segments |>
+  summarise_measures(level) |>
+  mutate(level = fct_reorder(level, area_daa)) |>
+  plot_measures(level)
+```
+
+```{r fig-owner}
+#| fig-cap: 'Line length and clearing area by owner (the 12 owners with the most clearing area; the rest are grouped as Other).'
+#| fig-width: 10
+#| fig-height: 5
+#| code-summary: 'Code for figure.'
+owners <- segments |> summarise_measures(eier) |> arrange(desc(area_daa))
+bind_rows(
+  head(owners, 12),
+  owners |> slice(-(1:12)) |>
+    summarise(eier = sprintf("Other (%d owners)", n()), len_km = sum(len_km), area_daa = sum(area_daa))
+) |>
+  mutate(eier = fct_rev(fct_inorder(tidy_owner(eier))),
+         other = str_starts(eier, "Other")) |>
+  plot_measures(eier, fill = other, fill_values = c(`FALSE` = col_blue, `TRUE` = col_ink2))
+```
+
+```{r fig-year}
+#| fig-cap: !expr sprintf('Line length and clearing area by decade the line was put into operation (driftsatt). The year is recorded for %s %% of the line length; segments without a year are not shown. The earliest value, 1900, may be a placeholder.', fmt(100 * sum(segments$len_in_aoi_m[!is.na(segments$driftsatt)]) / sum(segments$len_in_aoi_m)))
+#| fig-width: 10
+#| fig-height: 5
+#| code-summary: 'Code for figure.'
+segments |>
+  filter(!is.na(driftsatt)) |>
+  mutate(decade = 10 * floor(driftsatt / 10)) |>
+  summarise_measures(decade) |>
+  pivot_longer(c(len_km, area_daa), names_to = "measure") |>
+  mutate(measure = factor(measure_labels[measure], levels = measure_labels)) |>
+  ggplot(aes(decade, value)) +
+  geom_col(fill = col_blue, width = 8) +
+  facet_wrap(~measure, ncol = 1, scales = "free_y") +
+  scale_x_continuous(breaks = seq(1900, 2020, 10), labels = \(x) paste0(x, "s")) +
+  scale_y_continuous(labels = lab_num) +
+  labs(x = NULL, y = NULL) +
+  theme(panel.grid.major.x = element_blank(), axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## 3. Method
+
+The analysis is done in R. Each step is a script in [`code/`](code/), and the code below is read directly from those scripts. The software environment is defined in [`pixi.toml`](pixi.toml) (R `r paste(R.version$major, R.version$minor, sep = ".")`, sf, terra, igraph, ggplot2 and Quarto). To rerun everything:
+
+```bash
+pixi run analysis   # code/1_prepare_lines.R, code/2_clean_fragments.R, code/3_corridors.R
+pixi run render     # this report -> README.md and PolliNVE.html
+```
+
+### 3.1 Select the powerlines in the study area
+
+Every segment that intersects the AOI is kept. Line lengths in the study area come from a copy of the segments clipped to the AOI. Only segments that cross the boundary need to be cut, which keeps this step fast.
+
+```{r read-lines}
+#| eval: false
+#| echo: true
+#| code-fold: false
+```
+
+```{r clip-lines}
+#| eval: false
+#| echo: true
+#| code-fold: false
+```
+
+### 3.2 Remove small disconnected fragments
+
+The data contain small stubs that are not connected to any other line. For example, three segments of about 5 m are stacked on the same spot, about 115 m from the nearest line.
+
+Segments that lie within `r frag$snap_tol_m` m of each other are treated as connected, and the connected groups are found with a graph (igraph). A group is removed if its **total** length is under `r frag$min_group_len_m` m.
+
+Being disconnected is not enough on its own to remove a group. The network splits into `r fmt(frag$n_groups)` separate groups, because overhead lines stop wherever the line goes underground, and underground cables are not in this layer. A 50 m cutoff is shorter than one span between poles, so only pieces too short to be a real line are removed: `r frag$removed_segments` segments in `r frag$removed_groups` groups, `r fmt(frag$removed_m)` m in total (@tbl-fragments).
+
+```{r fragment-settings}
+#| eval: false
+#| echo: true
+#| code-fold: false
+```
+
+```{r find-fragments}
+#| eval: false
+#| echo: true
+#| code-fold: false
+```
+
+```{r tbl-fragments}
+#| tbl-cap: 'How much would be removed with different cutoffs for the minimum group length (snap tolerance 1 m). 50 m is used.'
+#| code-summary: 'Code for table.'
+frag_sens |>
+  rename(`Cutoff (m)` = cutoff_m, `Groups removed` = groups_removed,
+         `Segments removed` = segments_removed, `Length removed (km)` = km_removed) |>
+  kable()
+```
+
+### 3.3 Buffer, clip and dissolve the clearings
+
+Each segment is buffered by the half-width of its voltage class (@tbl-widths), with round caps and joins. The buffers are made **before** clipping to the AOI, so corridors at the boundary are cut correctly. Overlapping corridors are dissolved, so that ground is only counted once. Where classes overlap, the area goes to the **highest-voltage** class.
+
+```{r buffer-lines}
+#| eval: false
+#| echo: true
+#| code-fold: false
+```
+
+```{r dissolve-classes}
+#| eval: false
+#| echo: true
+#| code-fold: false
+```
+
+Dissolving removed `r fmt(sum(by_class$overlap_removed_daa))` daa. That is `r fmt(100 * sum(by_class$overlap_removed_daa) / sum(by_class$nominal_daa), 1)` % of the area you would get by adding up the buffers of all segments (@tbl-corridor-class). The overlap is largest for the 45–60 kV and 66–300 kV lines, which often share a corridor with each other or with a higher-voltage line.
+
+```{r tbl-corridor-class}
+#| tbl-cap: 'Line length and clearing area by voltage class. "Summed buffers" adds up the buffer of every segment; "Clearing area" is the dissolved area, with overlaps counted once.'
+#| code-summary: 'Code for table.'
+by_class |>
+  transmute(`Voltage class` = kv_class, `Buffer per side (m)` = half_width_m,
+            `Line length (km)` = fmt(line_km), `Summed buffers (daa)` = fmt(nominal_daa),
+            `Clearing area (daa)` = fmt(area_daa),
+            `Overlap removed (%)` = fmt(100 * overlap_removed_daa / nominal_daa, 1)) |>
+  kable(align = "lrrrrr")
+```
+
+### 3.4 Attribute the clearing area to owner, grid level, kV and year
+
+The clearing area is exact for each voltage class. For each class × grid level × owner group, the dissolved buffer is intersected with the class's corridor. Groups within the same class can overlap, so their areas are scaled to add up to the class total.
+
+For the breakdowns by kV value and commissioning year, each segment gets a share of its group's area in proportion to the area of its own buffer.
+
+```{r allocate-area}
+#| eval: false
+#| echo: true
+#| code-fold: false
+```
+
+The corridor polygons are saved in `data/derived/kraftlinje_corridors.gpkg`. The cleaned lines are in `data/derived/kraftlinje_aoi_clean.shp`, and the removed fragments are in `kraftlinje_aoi_removed_fragments.shp` so they can be checked.
+
+## 4. Map technical specifications
+
+<!--# Metadata for each map layer: format, CRS, resolution, extent, attributes, class descriptions. -->
+
+*To be written once the map products are final.*
+
+## 5. Technical interventions
+
+<!--# Description of the technical interventions for each of the 5 categories of tiltak. -->
+
+*To be written.*
+
+## 6. How to interpret the maps
+
+*To be written.*
+
+## 7. Examples
+
+<!--# A few case studies showing how to read the maps and which interventions are recommended. -->
+
+*To be written.*
+
+## 8. Map limitations
+
+**Powerline data**
+
+- NVE Kraftnett contains overhead lines only. Underground and sea cables do not have a clearing and are not included.
+- Positional accuracy varies between segments (`noyaktighe` and `malemetode`, which are often empty).
+- The commissioning year is missing for about a third of the line length.
+- `r frag$removed_segments` small isolated fragments were removed (section 3.2). The removed pieces are saved so they can be checked.
+
+**Clearing widths**
+
+- The widths come from a limited number of visually inspected locations on Google imagery. The images date from different years, and clearings may have been cut or grown back since.
+- The **upper** value of each measured range is used, so the clearing area is an upper estimate.
+- 73 kV and the voltages that were not measured (10, 55, 60 and 145 kV) need to be checked against imagery.
+- The clearing is a fixed-width corridor along the centreline. It does not account for:
+  - where the line crosses water, farmland or built-up areas that were never forest
+  - corridors that are wider or narrower than the class width
+  - corridors that have grown back
+
+**Raster data**
+
+- *Predicted management effects* has 50 m cells, which is wider than most of the clearings (5–40 m). Summarising it within corridors will mix in values from the surrounding land.
+- The raster is in a different CRS (UTM 33N) from the vector data (UTM 32N).

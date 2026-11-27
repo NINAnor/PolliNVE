@@ -1,0 +1,37 @@
+[workspace]
+name = "PolliNVE"
+description = "R + Quarto environment for the PolliNVE analysis and report"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64"]   # conda-forge has no current R spatial builds for win-64; on Windows use CRAN R (see README)
+
+[dependencies]
+r-base = "4.5.*"
+quarto = "*"
+# spatial
+r-sf = "*"
+r-terra = "*"
+r-igraph = "*"
+# data handling and figures
+r-dplyr = "*"
+r-tidyr = "*"
+r-readr = "*"
+r-purrr = "*"
+r-stringr = "*"
+r-forcats = "*"
+r-ggplot2 = "*"
+r-scales = "*"
+r-patchwork = "*"
+# report
+r-here = "*"
+r-knitr = "*"
+r-rmarkdown = "*"
+r-kableextra = "*"
+r-ragg = "*"
+
+[tasks]
+lines      = "Rscript code/1_prepare_lines.R"
+describe   = { cmd = "Rscript code/2_describe_lines.R", depends-on = ["lines"] }
+clean      = { cmd = "Rscript code/3_clean_fragments.R", depends-on = ["lines"] }
+corridors  = { cmd = "Rscript code/4_corridors.R", depends-on = ["clean"] }
+analysis   = { depends-on = ["describe", "corridors"] }
+render     = "quarto render PolliNVE.qmd"

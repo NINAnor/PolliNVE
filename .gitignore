@@ -1,4 +1,5 @@
-# --- data: kept on the project drive, not in git ---
+# --- data: kept on the NINA project drive, not in git ---
+data/
 *.parquet
 *.gpkg
 *.gpkg-*
@@ -15,21 +16,25 @@
 *.qgz
 *.qgs
 *.qix
-NVE_20oct2026/
-# QGIS layer metadata (XML), not Quarto
-kraftlinje_aoi.qmd
 
-# --- python / quarto ---
-__pycache__/
-.venv/
-venv/
-.ipynb_checkpoints/
-*_files/
-.quarto/
-
-# --- documents / OS files ---
+# --- admin and working documents ---
+admin/
+reporting/
 *.docx
 *.doc
 *.pdf
+
+# --- rendered HTML (README.md is the version on GitHub) ---
+PolliNVE.html
+*_files/
+.quarto/
+
+# --- environments ---
+.pixi/
+.Rproj.user/
+.Rhistory
+.RData
+
+# --- OS files ---
 Thumbs.db
 .DS_Store
