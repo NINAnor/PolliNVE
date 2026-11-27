@@ -30,14 +30,14 @@ nve_download_date <- as.Date("2026-10-20")
 # Widths were measured on Google satellite imagery in QGIS (edge to edge,
 # perpendicular to the line) and halved to give the buffer on each side.
 # Where the measurements gave a range, the upper value is used.
+# 45–66 kV lines often run in parallel (combined clearings 20–30 m); a single line
+# has a 15–20 m clearing, the same as 24 and 73 kV, so 24–73 kV is one class (10 m per side).
 corridor_classes <- tribble(
   ~kv_class,    ~half_width_m, ~kv_values,                                  ~priority,
-  "< 10 kV",     2.5,          "5, 6, 6.6, 8.7, 9.5",                       7,
-  "10–22 kV",    7.5,          "10, 11, 12, 17, 18, 20, 21, 22, 22.798",    6,
-  "24 kV",      10,            "24",                                        5,
-  "73 kV",      10,            "73",                                        3,
-  "45–60 kV",   15,            "45, 47, 50, 55, 60",                        4,
-  "66–300 kV",  15,            "66, 132, 145, 300",                         2,
+  "< 10 kV",     2.5,          "5, 6, 6.6, 8.7, 9.5",                       5,
+  "10–22 kV",    7.5,          "10, 11, 12, 17, 18, 20, 21, 22, 22.798",    4,
+  "24–73 kV",   10,            "24, 45, 47, 50, 55, 60, 66, 73",            3,
+  "132–300 kV", 15,            "132, 145, 300",                             2,
   "420 kV",     20,            "420",                                       1
 ) |>
   mutate(kv_class = factor(kv_class, levels = kv_class))
@@ -48,10 +48,9 @@ kv_to_class <- function(kv) {
     is.na(kv)               ~ NA_character_,
     kv < 10                 ~ "< 10 kV",
     kv < 23                 ~ "10–22 kV",
-    kv == 24                ~ "24 kV",
-    kv == 73                ~ "73 kV",
-    kv >= 45 & kv <= 60     ~ "45–60 kV",
-    kv >= 66 & kv <= 300    ~ "66–300 kV",
+    kv == 24 | kv == 73 |
+      (kv >= 45 & kv <= 66) ~ "24–73 kV",
+    kv >= 132 & kv <= 300   ~ "132–300 kV",
     kv == 420               ~ "420 kV",
     TRUE                    ~ "unassigned"
   )
@@ -73,7 +72,7 @@ col_grid   <- "#e4e3df"
 col_blue   <- "#2a78d6"
 col_accent <- "#e34948"
 # ordinal blue ramp, low -> high voltage
-class_cols <- setNames(c("#86b6ef", "#6da7ec", "#3987e5", "#2a78d6", "#1c5cab", "#104281", "#0d366b"),
+class_cols <- setNames(c("#86b6ef", "#3987e5", "#1c5cab", "#104281", "#0d366b"),
                        levels(corridor_classes$kv_class))
 
 theme_report <- function(base_size = 11) {

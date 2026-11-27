@@ -108,11 +108,15 @@ are to be completed.
 The NVE layer only holds the centreline of each powerline, so the width
 of the clearing had to be estimated. We overlaid the Kraftlinje layer on
 Google satellite imagery in QGIS
-(<a href="#fig-imagery" class="quarto-xref">Figure 2</a>). At visually
-inspected locations, we measured the width of the visible clearing from
-edge to edge, perpendicular to the line. The widths were grouped by
-voltage (`spenningkV`), and each was halved to give the buffer distance
-on either side of the centreline
+(<a href="#fig-imagery" class="quarto-xref">Figure 2</a>). Each voltage
+(`spenningkV`) was assessed separately, at many locations across the
+landscape, so that the measurements capture the range of clearing widths
+for that voltage. At each location we measured the width of the visible
+clearing from edge to edge, perpendicular to the line. Afterwards,
+voltages with similar clearing widths were grouped together, and each
+width was halved to give the buffer distance on either side of the
+centreline. Throughout this report, widths are given both as the total
+clearing width and as the buffer on each side of the line
 (<a href="#tbl-widths-measured" class="quarto-xref">Table 3</a>).
 
 <div id="fig-imagery">
@@ -208,14 +212,31 @@ To use the measurements, we made the following decisions on 25 November
 2026:
 
 - Where a class has a range of widths, the **upper value** is used.
-- 73 kV is treated as **its own class**, with 10 m per side. It was
-  measured together with 24 kV, but it is unclear why it would be
-  narrower than 66 kV.
+- 24–73 kV is **one class**, with a **20 m clearing (10 m per side)**.
+  It holds 24, 45–66 and 73 kV:
+  - 24 and 73 kV lines had 15–20 m clearings on the imagery.
+  - Lines of 45–66 kV almost always run as several parallel lines, or
+    alongside a higher-voltage line. The 20–30 m clearings measured for
+    them therefore hold more than one line, and a single line has a
+    clearing of about 15–20 m. This fits the 16 m clearing given for a
+    single 47 kV line in Lørenskog (Hafslund Nett). Each line is
+    buffered separately and the buffers are dissolved (section 3.2), so
+    where lines run in parallel the combined clearing is wider.
 - Some voltages had not been measured. They were assigned as follows:
   - 10 kV and 22.798 kV join the 10–22 kV class.
-  - 55 and 60 kV get 15 m per side.
-  - 145 kV is treated like 132 kV.
+  - 55 and 60 kV join the 24–73 kV class.
+- 145 kV lines also have clearings of about 30 m on the imagery and are
+  in the 132–300 kV class (30 m clearing, 15 m per side).
 - The one segment with no voltage is excluded.
+- 9.5 kV is an unusual voltage, but visual inspection of the imagery
+  confirmed that the 9.5 kV lines have clearings that fit the \< 10 kV
+  class (5 m clearing, 2.5 m per side).
+- Some voltages in the NVE data are unusual: 8.7 kV (1 segment, 68 m),
+  22.798 kV (1 segment, 25 m). We are not sure whether these are real
+  voltages or errors in the data downloaded from NVE. They are kept and
+  assigned to the nearest class. The 22.798 kV segment is a short
+  section over open land with no visible clearing, so its width could
+  not be checked on the imagery.
 
 <a href="#tbl-widths" class="quarto-xref">Table 4</a> shows the
 resulting classes.
@@ -226,15 +247,13 @@ Table 4: Voltage classes and buffer distances used for the clearings.
 
 <div class="cell-output-display">
 
-| Voltage class | kV values (spenningkV) | Buffer per side (m) | Total width (m) |
+| Voltage class | kV values (spenningkV) | Clearing width (m) | Buffer per side (m) |
 |:---|:---|---:|---:|
-| \< 10 kV | 5, 6, 6.6, 8.7, 9.5 | 2.5 | 5 |
-| 10–22 kV | 10, 11, 12, 17, 18, 20, 21, 22, 22.798 | 7.5 | 15 |
-| 24 kV | 24 | 10.0 | 20 |
-| 73 kV | 73 | 10.0 | 20 |
-| 45–60 kV | 45, 47, 50, 55, 60 | 15.0 | 30 |
-| 66–300 kV | 66, 132, 145, 300 | 15.0 | 30 |
-| 420 kV | 420 | 20.0 | 40 |
+| \< 10 kV | 5, 6, 6.6, 8.7, 9.5 | 5 | 2.5 |
+| 10–22 kV | 10, 11, 12, 17, 18, 20, 21, 22, 22.798 | 15 | 7.5 |
+| 24–73 kV | 24, 45, 47, 50, 55, 60, 66, 73 | 20 | 10.0 |
+| 132–300 kV | 132, 145, 300 | 30 | 15.0 |
+| 420 kV | 420 | 40 | 20.0 |
 
 </div>
 
@@ -242,8 +261,8 @@ Table 4: Voltage classes and buffer distances used for the clearings.
 
 ### 2.5 Line length and clearing area
 
-Within the study area, the powerline clearings cover **422,020 daa**
-(dekar; 1 daa = 1,000 m²). That is 0.70 % of the AOI, from 24,179 km of
+Within the study area, the powerline clearings cover **407,171 daa**
+(dekar; 1 daa = 1,000 m²). That is 0.67 % of the AOI, from 24,180 km of
 line (<a href="#fig-class" class="quarto-xref">Figure 4</a>).
 
 <div id="fig-class">
@@ -251,7 +270,7 @@ line (<a href="#fig-class" class="quarto-xref">Figure 4</a>).
 ![](img/fig-class-1.png)
 
 Figure 4: Line length and clearing area in the study area, by voltage
-class (buffer per side in brackets).
+class (total clearing width and buffer per side in brackets).
 
 </div>
 
@@ -297,18 +316,20 @@ a placeholder.
 The analysis is done in R. Each step is a script in [`code/`](code/),
 and the code below is read directly from those scripts. The software
 environment is defined in [`pixi.toml`](pixi.toml) (R 4.5.3, sf, terra,
-igraph, ggplot2 and Quarto). To rerun everything:
+ggplot2 and Quarto). To rerun everything:
 
 ``` bash
-pixi run analysis   # code/1_prepare_lines.R, code/2_clean_fragments.R, code/3_corridors.R
+pixi run analysis   # code/1_prepare_lines.R, code/2_corridors.R
 pixi run render     # this report -> README.md and PolliNVE.html
 ```
 
 ### 3.1 Select the powerlines in the study area
 
-Every segment that intersects the AOI is kept. Line lengths in the study
-area come from a copy of the segments clipped to the AOI. Only segments
-that cross the boundary need to be cut, which keeps this step fast.
+Every segment that intersects the AOI is kept, including very short
+pieces that are not connected to any other line. Line lengths in the
+study area come from a copy of the segments clipped to the AOI. Only
+segments that cross the boundary need to be cut, which keeps this step
+fast.
 
 ``` r
 aoi   <- st_read(path_aoi, quiet = TRUE)
@@ -337,88 +358,21 @@ lines_aoi_clip <- bind_rows(lines_aoi[!crosses, ], cut) |>
   mutate(len_m = as.numeric(st_length(geometry)))
 ```
 
-### 3.2 Remove small disconnected fragments
+### 3.2 Buffer, clip and dissolve the clearings
 
-The data contain small stubs that are not connected to any other line.
-For example, three segments of about 5 m are stacked on the same spot,
-about 115 m from the nearest line.
-
-Segments that lie within 1 m of each other are treated as connected, and
-the connected groups are found with a graph (igraph). A group is removed
-if its **total** length is under 50 m.
-
-Being disconnected is not enough on its own to remove a group. The
-network splits into 2,995 separate groups, because overhead lines stop
-wherever the line goes underground, and underground cables are not in
-this layer. A 50 m cutoff is shorter than one span between poles, so
-only pieces too short to be a real line are removed: 76 segments in 50
-groups, 1,270 m in total
-(<a href="#tbl-fragments" class="quarto-xref">Table 5</a>).
-
-``` r
-snap_tol      <- 1    # m: segments closer than this are treated as connected
-min_group_len <- 50   # m: isolated groups shorter than this are removed
-```
-
-``` r
-lines_aoi <- readRDS(file.path(dir_derived, "lines_aoi.rds"))
-
-# neighbour graph: an edge between every pair of segments within snap_tol.
-# Candidate pairs come from the spatial index (bounding boxes grown by snap_tol),
-# then the exact distance is checked for each pair.
-geom  <- st_geometry(lines_aoi)
-boxes <- st_as_sfc(lapply(geom, \(g) st_as_sfc(st_bbox(g))[[1]]), crs = st_crs(geom)) |>
-  st_buffer(snap_tol, endCapStyle = "SQUARE", joinStyle = "MITRE")
-cand  <- st_intersects(boxes, geom)
-pairs <- cbind(rep(seq_along(cand), lengths(cand)), unlist(cand))
-pairs <- pairs[pairs[, 1] < pairs[, 2], , drop = FALSE]
-d     <- st_distance(geom[pairs[, 1]], geom[pairs[, 2]], by_element = TRUE)
-edges <- rbind(pairs[as.numeric(d) <= snap_tol, , drop = FALSE],
-               cbind(seq_along(geom), seq_along(geom)))     # every segment is its own node
-graph <- graph_from_edgelist(edges, directed = FALSE)
-lines_aoi$grp_id <- components(graph)$membership
-
-lines_aoi <- lines_aoi |>
-  group_by(grp_id) |>
-  mutate(grp_len_m = sum(len_m), grp_nseg = n()) |>
-  ungroup()
-
-is_fragment   <- lines_aoi$grp_len_m < min_group_len
-lines_clean   <- lines_aoi[!is_fragment, ]
-lines_removed <- lines_aoi[is_fragment, ]
-```
-
-<div id="tbl-fragments">
-
-Table 5: How much would be removed with different cutoffs for the
-minimum group length (snap tolerance 1 m). 50 m is used.
-
-<div class="cell-output-display">
-
-| Cutoff (m) | Groups removed | Segments removed | Length removed (km) |
-|-----------:|---------------:|-----------------:|--------------------:|
-|         25 |             24 |               27 |                0.23 |
-|         50 |             50 |               76 |                1.27 |
-|        100 |            123 |              155 |                6.69 |
-|        250 |            438 |              577 |               63.89 |
-
-</div>
-
-</div>
-
-### 3.3 Buffer, clip and dissolve the clearings
-
-Each segment is buffered by the half-width of its voltage class
-(<a href="#tbl-widths" class="quarto-xref">Table 4</a>), with round caps
-and joins. The buffers are made **before** clipping to the AOI, so
-corridors at the boundary are cut correctly. Overlapping corridors are
-dissolved, so that ground is only counted once. Where classes overlap,
-the area goes to the **highest-voltage** class.
+Each segment is buffered on both sides by half the clearing width of its
+voltage class (<a href="#tbl-widths" class="quarto-xref">Table 4</a>).
+For example, a 20 m clearing is a 10 m buffer on each side of the
+centreline. The buffers have round caps and joins. The buffers are made
+**before** clipping to the AOI, so corridors at the boundary are cut
+correctly. Overlapping corridors are dissolved, so that ground is only
+counted once. Where classes overlap, the area goes to the
+**highest-voltage** class.
 
 ``` r
 aoi        <- st_read(path_aoi, quiet = TRUE)
 aoi_line   <- st_cast(st_geometry(aoi), "MULTILINESTRING")
-lines      <- readRDS(file.path(dir_derived, "lines_clean.rds")) |>
+lines      <- readRDS(file.path(dir_derived, "lines_aoi.rds")) |>   # all segments, incl. small fragments
   filter(!is.na(kv_class)) |>                         # 1 segment has no voltage
   left_join(corridor_classes |> select(kv_class, half_width_m, priority), by = "kv_class")
 
@@ -460,35 +414,34 @@ corridors <- st_sf(
   mutate(area_m2 = as.numeric(st_area(geometry)))
 ```
 
-Dissolving removed 125,268 daa. That is 22.9 % of the area you would get
+Dissolving removed 108,340 daa. That is 21.0 % of the area you would get
 by adding up the buffers of all segments
-(<a href="#tbl-corridor-class" class="quarto-xref">Table 6</a>). The
-overlap is largest for the 45–60 kV and 66–300 kV lines, which often
-share a corridor with each other or with a higher-voltage line.
+(<a href="#tbl-corridor-class" class="quarto-xref">Table 5</a>).
+Relative to their length, the overlap is largest for the 24–73 kV and
+132–300 kV lines, which often share a corridor with each other or with a
+higher-voltage line.
 
 <div id="tbl-corridor-class">
 
-Table 6: Line length and clearing area by voltage class. “Summed
+Table 5: Line length and clearing area by voltage class. “Summed
 buffers” adds up the buffer of every segment; “Clearing area” is the
 dissolved area, with overlaps counted once.
 
 <div class="cell-output-display">
 
-| Voltage class | Buffer per side (m) | Line length (km) | Summed buffers (daa) | Clearing area (daa) | Overlap removed (%) |
-|:---|---:|---:|---:|---:|---:|
-| \< 10 kV | 2.5 | 20 | 101 | 68 | 31.9 |
-| 10–22 kV | 7.5 | 12,282 | 191,237 | 175,779 | 8.1 |
-| 24 kV | 10.0 | 1,787 | 39,884 | 34,503 | 13.5 |
-| 73 kV | 10.0 | 62 | 1,234 | 961 | 22.1 |
-| 45–60 kV | 15.0 | 1,681 | 50,723 | 23,517 | 53.6 |
-| 66–300 kV | 15.0 | 7,018 | 211,081 | 139,968 | 33.7 |
-| 420 kV | 20.0 | 1,329 | 53,028 | 47,223 | 10.9 |
+| Voltage class | Clearing width (m) | Buffer per side (m) | Line length (km) | Summed buffers (daa) | Clearing area (daa) | Overlap removed (%) |
+|:---|---:|---:|---:|---:|---:|---:|
+| \< 10 kV | 5 | 2.5 | 20 | 101 | 68 | 31.9 |
+| 10–22 kV | 15 | 7.5 | 12,283 | 191,259 | 176,721 | 7.6 |
+| 24–73 kV | 20 | 10.0 | 4,998 | 104,373 | 72,348 | 30.7 |
+| 132–300 kV | 30 | 15.0 | 5,550 | 166,750 | 110,810 | 33.5 |
+| 420 kV | 40 | 20.0 | 1,329 | 53,028 | 47,223 | 10.9 |
 
 </div>
 
 </div>
 
-### 3.4 Attribute the clearing area to owner, grid level, kV and year
+### 3.3 Attribute the clearing area to owner, grid level, kV and year
 
 The clearing area is exact for each voltage class. For each class × grid
 level × owner group, the dissolved buffer is intersected with the
@@ -531,9 +484,7 @@ segments <- buffers |>
 ```
 
 The corridor polygons are saved in
-`data/derived/kraftlinje_corridors.gpkg`. The cleaned lines are in
-`data/derived/kraftlinje_aoi_clean.shp`, and the removed fragments are
-in `kraftlinje_aoi_removed_fragments.shp` so they can be checked.
+`data/derived/kraftlinje_corridors.gpkg`.
 
 ## 4. Map technical specifications
 
@@ -567,18 +518,23 @@ in `kraftlinje_aoi_removed_fragments.shp` so they can be checked.
   `malemetode`, which are often empty).
 - The commissioning year is missing for about a third of the line
   length.
-- 76 small isolated fragments were removed (section 3.2). The removed
-  pieces are saved so they can be checked.
+- The voltages 8.7 and 22.798 kV may be errors in the NVE data rather
+  than real voltages (section 2.4). They affect only a small length of
+  line.
+- All segments are kept, including some very short pieces that are not
+  connected to any other line. Some may be digitising errors (for
+  example, three segments of about 5 m stacked on the same spot), but
+  they add very little area.
 
 **Clearing widths**
 
-- The widths come from a limited number of visually inspected locations
-  on Google imagery. The images date from different years, and clearings
-  may have been cut or grown back since.
+- The widths come from visual inspection of Google imagery. The images
+  date from different years, and clearings may have been cut or grown
+  back since.
 - The **upper** value of each measured range is used, so the clearing
   area is an upper estimate.
-- 73 kV and the voltages that were not measured (10, 55, 60 and 145 kV)
-  need to be checked against imagery.
+- The voltages that were not measured (10, 55 and 60 kV) were assigned
+  to the nearest class and need to be checked against imagery.
 - The clearing is a fixed-width corridor along the centreline. It does
   not account for:
   - where the line crosses water, farmland or built-up areas that were

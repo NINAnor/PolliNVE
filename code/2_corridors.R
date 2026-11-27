@@ -1,10 +1,10 @@
-# 3. Powerline clearing (corridor) polygons and areas
+# 2. Powerline clearing (corridor) polygons and areas
 #
 # Each segment is buffered by the half-width of its voltage class, clipped to the AOI,
 # and overlapping corridors are dissolved so that ground is counted once.
 # Where corridors of different classes overlap, the higher-voltage class keeps the area.
 #
-# Input : data/derived/lines_clean.rds, data/derived/lines_aoi_clip.rds, data/aoi.shp
+# Input : data/derived/lines_aoi.rds, data/derived/lines_aoi_clip.rds, data/aoi.shp
 # Output: data/derived/kraftlinje_corridors.gpkg   corridor polygons (for QGIS)
 #         data/derived/segments_area.rds           line length and clearing area per segment
 #         tables/corridor_*.csv                    summary tables
@@ -14,7 +14,7 @@ source(here::here("_common.R"))
 ## ---- buffer-lines ----
 aoi        <- st_read(path_aoi, quiet = TRUE)
 aoi_line   <- st_cast(st_geometry(aoi), "MULTILINESTRING")
-lines      <- readRDS(file.path(dir_derived, "lines_clean.rds")) |>
+lines      <- readRDS(file.path(dir_derived, "lines_aoi.rds")) |>   # all segments, incl. small fragments
   filter(!is.na(kv_class)) |>                         # 1 segment has no voltage
   left_join(corridor_classes |> select(kv_class, half_width_m, priority), by = "kv_class")
 
