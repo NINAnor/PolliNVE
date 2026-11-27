@@ -236,7 +236,7 @@ To use the measurements, we made the following decisions on 25 November 2026:
 - 9.5 kV is an unusual voltage, but visual inspection of the imagery confirmed that the 9.5 kV lines have clearings that fit the < 10 kV class (5 m clearing, 2.5 m per side).
 - Some voltages in the NVE data are unusual: `r odd_kv_text`. We are not sure whether these are real voltages or errors in the data downloaded from NVE. They are kept and assigned to the nearest class. The 22.798 kV segment is a short section over open land with no visible clearing, so its width could not be checked on the imagery.
 
-@tbl-widths shows the resulting classes.
+@tbl-widths shows the resulting classes. The clearing width for each voltage (`spenningkV`) is also given as a lookup table in [`tables/clearing_width_lookup.csv`](tables/clearing_width_lookup.csv), which can be joined to the Kraftlinje layer.
 
 ```{r tbl-widths}
 #| tbl-cap: 'Voltage classes and buffer distances used for the clearings.'

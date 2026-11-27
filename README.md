@@ -239,7 +239,10 @@ To use the measurements, we made the following decisions on 25 November
   not be checked on the imagery.
 
 <a href="#tbl-widths" class="quarto-xref">Table 4</a> shows the
-resulting classes.
+resulting classes. The clearing width for each voltage (`spenningkV`) is
+also given as a lookup table in
+[`tables/clearing_width_lookup.csv`](tables/clearing_width_lookup.csv),
+which can be joined to the Kraftlinje layer.
 
 <div id="tbl-widths">
 

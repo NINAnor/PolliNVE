@@ -8,6 +8,7 @@
 # Output: data/derived/kraftlinje_corridors.gpkg   corridor polygons (for QGIS)
 #         data/derived/segments_area.rds           line length and clearing area per segment
 #         tables/corridor_*.csv                    summary tables
+#         tables/ and data/clearing_width_lookup.csv  clearing width for each spenningkV
 
 source(here::here("_common.R"))
 
@@ -107,3 +108,23 @@ st_drop_geometry(corridors) |>
 message(sprintf("Clearing area: %s daa (%.2f%% of the AOI)",
                 format(round(sum(corridors$area_m2) / 1000), big.mark = ","),
                 100 * sum(corridors$area_m2) / as.numeric(sum(st_area(aoi)))))
+
+## ---- width-lookup ----
+# Lookup table of clearing widths for every voltage (spenningkV) in the study area
+kv_notes <- c(`8.7` = "Unusual voltage, possibly an error in the NVE data",
+              `9.5` = "Unusual voltage; imagery confirms it fits < 10 kV",
+              `10` = "Not measured; assigned to nearest class",
+              `22.798` = "Unusual voltage, possibly an error in the NVE data; over open land, no visible clearing",
+              `55` = "Not measured; assigned to nearest class",
+              `60` = "Not measured; assigned to nearest class")
+segments |>
+  group_by(spenningkV = kV, kv_class) |>
+  summarise(n_segments = n(), line_km_in_aoi = round(sum(len_in_aoi_m) / 1000, 2), .groups = "drop") |>
+  left_join(corridor_classes |> select(kv_class, half_width_m, priority), by = "kv_class") |>
+  transmute(spenningkV, kv_class, clearing_width_m = 2 * half_width_m,
+            buffer_per_side_m = half_width_m, overlap_priority = priority,
+            n_segments, line_km_in_aoi,
+            note = unname(coalesce(kv_notes[format(spenningkV, drop0trailing = TRUE)], ""))) |>
+  arrange(spenningkV) -> width_lookup
+write_csv(width_lookup, file.path(dir_tables, "clearing_width_lookup.csv"))   # tracked in git
+write_csv(width_lookup, here("data", "clearing_width_lookup.csv"))           # copy next to the GIS data
