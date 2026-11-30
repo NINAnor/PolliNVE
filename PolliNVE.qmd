@@ -400,11 +400,156 @@ For the breakdowns by kV value and commissioning year, each segment gets a share
 
 The corridor polygons are saved in `data/derived/kraftlinje_corridors.gpkg`.
 
+### 3.4 Management units: mast-to-mast spans in forest
+
+Sections 3.1–3.3 describe the clearing area. For the management maps, the clearings are split into units that can be managed separately: the stretch between two masts (a span), within forest. This workflow uses the NVE download of 27 November 2026 (lines and masts) and is run in ETRS89 / UTM zone 33N (EPSG:25833), the CRS of the forest data and the delivery. To rerun it:
+
+```bash
+pixi run management   # code/3_spans.R, 4_forest_units.R, 5_raster_summary.R, 6_management_summary.R
+```
+
+**1. Inputs and checks.** The lines are joined to the clearing width lookup (section 2.4). The lookup gives both the total width and the buffer per side, and the script checks that one is half the other. Lines with no voltage, or a voltage not in the lookup, are excluded and listed for review.
+
+```{r read-inputs}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+**2. Split the lines and match the masts.** Each line is split at every vertex. In the NVE data most vertices sit on a mast, so a piece is usually one span or part of one. A vertex is on a mast if a mast lies within 5 m.
+
+```{r split-pieces}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+```{r match-masts}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+**3. Find lines that share a corridor.** Two pieces of different lines run in parallel if their bearings differ by less than 20° and each piece's mid-point lies within the other's reach (the sum of the two half-widths). Pieces linked by parallel pairs, and joined end to end along each line, form a shared corridor.
+
+```{r find-parallel}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+**4. Choose a reference line and make a shared centreline.** In each shared corridor, the best-mapped line is the reference: the line with the most vertices on a mast of the same owner, weighted by length. The parallel lines it covers do not get their own spans. The shared centreline is the reference line with each vertex moved to the mean of itself and the nearest point on each parallel line. The masts on the reference line are moved with it, and their original positions are kept as attributes. Where parallel lines have different widths, the highest voltage's width is recorded as the applied width.
+
+```{r choose-reference}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+```{r shared-centreline}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+**5. Make the spans.** Along each reference line or single line, a span runs from one mast to the next. A span also ends where a line starts or ends, or enters or leaves a shared corridor. Shared corridors get a corridor ID starting with `P`. Single lines between junctions get one starting with `S`.
+
+```{r build-spans}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+**6. Split the corridor footprint into spans.** The footprint is the union of every line's clearing buffer, including the parallel lines. This keeps the full combined clearing where lines run side by side, rather than a single width around the centreline. Each part of the footprint is given to the nearest span, using a Voronoi partition of points placed every 5 m along the spans. Neighbouring spans therefore share a boundary at each mast, do not overlap, and together cover the whole footprint. Where corridors cross, the area is split by distance to each line.
+
+```{r span-polygons}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+**7. Intersect with forest.** Forest is taken from *Nasjonalt grunnkart for arealanalyse* (NIBIO, 2025 version), as polygons with `arealdekkeniva1 = skog`. Each connected piece of forest in a span becomes one management unit with its own `polygon_id`. Pieces in the same span share a `span_id`.
+
+```{r forest-units}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+**8. Summarise the predicted management effects.** For each unit and each of the five bands (@tbl-mgmt), `exactextractr` calculates the median and 75th percentile, weighting each 50 m cell by the share of it that lies in the unit. The source grid is used as it is. It is in WGS 84 / UTM 33N, which differs from ETRS89 by less than 1 m here, so the units are not resampled.
+
+```{r raster-summary}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
 ## 4. Map technical specifications
 
-<!--# Metadata for each map layer: format, CRS, resolution, extent, attributes, class descriptions. -->
+The management-unit files are in `data/derived/management/delivery/`. All use ETRS89 / UTM zone 33N (EPSG:25833) and ASCII file and field names.
 
-*To be written once the map products are final.*
+```{r tbl-delivery}
+#| tbl-cap: 'Delivered files.'
+#| code-summary: 'Code for table.'
+tribble(
+  ~File, ~Content,
+  "PolliNVE_management_units.gpkg", "Layer `management_units`: one polygon per management unit (span × forest fragment), with mast IDs and positions and raster statistics. Layer `span_footprints`: the spans before intersection with forest.",
+  "PolliNVE_management_effects_masked.tif", "The five bands of *Predicted management effects*, 50 m cells, kept only where a cell touches a management unit.",
+  "PolliNVE_corridor_line_lookup.csv", "Every NVE line segment: corridor ID, role (single, reference or covered) and applied clearing width.",
+  "PolliNVE_clearing_width_lookup.csv", "Clearing width for each voltage (section 2.4).",
+  "PolliNVE_review.csv", "Spans, masts and units that need checking (@tbl-review).",
+  "PolliNVE_methods_note.md", "Short methods note."
+) |> kable()
+```
+
+```{r tbl-unit-fields}
+#| tbl-cap: 'Fields in the `management_units` layer.'
+#| code-summary: 'Code for table.'
+tribble(
+  ~Field, ~Description,
+  "polygon_id", "Unique ID of the management unit",
+  "span_id, corridor_id", "Span and corridor the unit belongs to (`P` = shared corridor, `S` = single line)",
+  "lokalID, kV, kv_class", "NVE ID and voltage of the reference (or single) line",
+  "role", "single, or reference line of a shared corridor",
+  "applied_width_m", "Clearing width applied (highest voltage where parallel lines differ)",
+  "forest_type, site_index", "Dominant forest type (`arealdekkeniva2`) and site index (`skogbonitet`)",
+  "mast_from_id, mast_to_id", "NVE `lokalID` of the masts at each end of the span (empty if no mast)",
+  "mast_from_x/y, mast_to_x/y", "Original mast positions (EPSG:25833)",
+  "span_resolved", "TRUE if the span has a mast at both ends",
+  "area_m2", "Area of the unit",
+  "raster_coverage", "Share of the unit covered by raster cells with values",
+  "<band>_median, <band>_p75", "Coverage-weighted median and 75th percentile for each band: control, cut, cut_remove, d_cutremove_vs_cut, d_cutremove_vs_control",
+  "should_manage", "Empty: no decision rule has been agreed"
+) |> kable()
+```
+
+@tbl-mgmt-summary gives the key figures of the run. The overlapping unit pairs are rounding slivers where neighbouring spans meet (each less than 0.000001 m²), not real overlaps.
+
+```{r tbl-mgmt-summary}
+#| tbl-cap: 'Key figures of the management-unit workflow.'
+#| code-summary: 'Code for table.'
+read_csv(file.path(dir_tables, "management_summary.csv"), show_col_types = FALSE) |>
+  mutate(value = format(value, big.mark = ",", scientific = FALSE, drop0trailing = TRUE)) |>
+  rename(` ` = item, Value = value) |>
+  kable(align = "lr")
+```
+
+```{r tbl-mgmt-class}
+#| tbl-cap: 'Management units by voltage class, with the median over the units of each unit''s median predicted species richness (control and cut with dead wood removed) and gain.'
+#| code-summary: 'Code for table.'
+read_csv(file.path(dir_tables, "management_by_class.csv"), show_col_types = FALSE) |>
+  transmute(`Voltage class` = kv_class, Units = fmt(units), Spans = fmt(spans), `Area (daa)` = fmt(area_daa),
+            `Spans with masts at both ends (%)` = fmt(spans_resolved_pct, 1),
+            `Control` = control_median, `Cut and remove` = cut_remove_median, `Gain` = gain_median) |>
+  kable(align = "lrrrrrrr")
+```
+
+```{r tbl-review}
+#| tbl-cap: 'Items listed for review in `PolliNVE_review.csv`.'
+#| code-summary: 'Code for table.'
+read_csv(file.path(dir_tables, "management_review_counts.csv"), show_col_types = FALSE) |>
+  rename(Issue = issue, N = n) |> mutate(N = fmt(N)) |> kable(align = "lr")
+```
 
 ## 5. Technical interventions
 
@@ -445,4 +590,15 @@ The corridor polygons are saved in `data/derived/kraftlinje_corridors.gpkg`.
 **Raster data**
 
 - *Predicted management effects* has 50 m cells, which is wider than most of the clearings (5–40 m). Summarising it within corridors will mix in values from the surrounding land.
-- The raster is in a different CRS (UTM 33N) from the vector data (UTM 32N).
+- The raster is in WGS 84 / UTM 33N (EPSG:32633). The management units are in ETRS89 / UTM 33N (EPSG:25833). The two differ by less than 1 m, so the raster was used on its own grid and relabelled, not resampled.
+
+**Management units**
+
+- **Masts are missing for Elvia's regional lines.** The NVE Mast layer has almost no masts for these lines (47, 66 and 132 kV), so their spans cannot be cut at masts. They are bounded by the ends of the NVE line segments instead and listed for review (`span end without mast`).
+- About 10 % of the masts are more than 400 m from any line in Kraftlinje. They are probably low-voltage masts, whose lines are not in the data, and are not used.
+- The masts have no field that links them to a line, and most have no name. Matching is by distance (5 m) and owner only.
+- The shared centreline is an average of the parallel lines. It is used to order the masts and cut the spans. The footprint itself is the union of each line's clearing, so the combined width of parallel lines is kept.
+- Where corridors cross, the overlap is split by distance to each line, not by voltage.
+- Forest is AR5-based cover (`skog`). Tree-covered mire (`myrTresatt`) is not included, and the forest map may lag behind recent clearing or regrowth.
+- Many units are narrower than one 50 m raster cell, so their statistics are mostly based on cells that also cover the surrounding land.
+- `should_manage` is empty: a decision rule is needed.

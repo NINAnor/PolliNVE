@@ -121,3 +121,31 @@ length_summary <- function(df, ...) {
     ) |>
     mutate(share_of_length_pct = 100 * total_km / sum(total_km))
 }
+
+# ---- management-unit workflow (code/3_* to 5_*) ---------------------------------
+crs_mgmt        <- 25833                                     # ETRS89 / UTM 33N, geometry and delivery
+dir_nve_2711    <- here("data", "NVE_27nov2026", "NVEKartdata", "NVEData", "Kraftnett")
+path_lines_2711 <- file.path(dir_nve_2711, "Kraftnett_Kraftlinje.shp")
+path_masts_2711 <- file.path(dir_nve_2711, "Kraftnett_Mast.shp")
+path_width_lookup <- here("data", "clearing_width_lookup.csv")
+path_grunnkart  <- "/data/R/GeoSpatialData/LandUse/Norway_GrunnkartArealanalyse/Original/Basisdata_0000_Norge_25833_GrunnkartArealanalyse_FGDB.gdb"
+dir_mgmt        <- here("data", "derived", "management")
+dir.create(dir_mgmt, showWarnings = FALSE, recursive = TRUE)
+
+# Optional pilot run on a small box: Sys.setenv(PILOT = "xmin,ymin,xmax,ymax") in EPSG:25833
+pilot_box <- function() {
+  b <- Sys.getenv("PILOT")
+  if (b == "") return(NULL)
+  b <- as.numeric(strsplit(b, ",")[[1]])
+  st_as_sfc(st_bbox(c(xmin = b[1], ymin = b[2], xmax = b[3], ymax = b[4]), crs = st_crs(crs_mgmt)))
+}
+
+# Distance from points (px, py) to segments (a -> b), and the nearest point on the segment
+pt_seg <- function(px, py, ax, ay, bx, by) {
+  dx <- bx - ax; dy <- by - ay
+  l2 <- dx^2 + dy^2
+  t  <- ifelse(l2 > 0, pmax(0, pmin(1, ((px - ax) * dx + (py - ay) * dy) / l2)), 0)
+  qx <- ax + t * dx; qy <- ay + t * dy
+  list(d = sqrt((px - qx)^2 + (py - qy)^2), qx = qx, qy = qy)
+}
+vkey <- function(x, y) paste(round(x, 1), round(y, 1))   # vertex key (0.1 m)

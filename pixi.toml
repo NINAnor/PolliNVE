@@ -27,10 +27,14 @@ r-knitr = "*"
 r-rmarkdown = "*"
 r-kableextra = "*"
 r-ragg = "*"
+r-exactextractr = ">=0.10.1,<0.11"
+r-lwgeom = ">=0.2_17,<0.3"
+r-codetools = ">=0.2_20,<0.3"
 
 [tasks]
 lines      = "Rscript code/1_prepare_lines.R"
 corridors  = { cmd = "Rscript code/2_corridors.R", depends-on = ["lines"] }
 analysis   = { depends-on = ["corridors"] }
 clip-nve   = "Rscript code/0_clip_nve_aoi.R"   # clipped copies of the 27 Nov 2026 Kraftlinje and Mast layers
+management = "Rscript code/run_management.R"   # management units from the 27 Nov 2026 NVE data (EPSG:25833)
 render     = "quarto render PolliNVE.qmd"
