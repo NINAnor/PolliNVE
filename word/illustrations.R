@@ -5,6 +5,7 @@
 #
 # Output: word/img/ill_*.png (REPORT_LANG=nb: Norwegian labels, ill_*_nb.png)
 
+source(here::here("_common.R"))   # corridor_classes (clearing width by voltage)
 source(here::here("word", "ill_helpers.R"))
 
 # ---- 1. landscape: a powerline clearing through the forest -----------------------
@@ -189,4 +190,56 @@ for (k in 1:3) {
 }
 label(lx - 0.25, ly + 0.5, tr("priority", "prioritet"), size = 17, hjust = 0, col = pal$ink2)
 done()
+# ---- 5. clearing width by voltage (cross-sections, all to the same scale) -------------
+canvas("ill_widths.png", w = 16, h = 5.7)
+W <- 16; H <- 5.7
+sc <- 2.1 / 40                                    # drawing units per metre (40 m clearing = 2.1)
+ground <- 1.35
+wc <- corridor_classes |> dplyr::mutate(total = 2 * half_width_m,
+  mast = c("pole", "pole", "h", "lattice", "lattice"), mast_h = c(9, 11, 15, 30, 40))
+pw <- 3.05
+for (k in seq_len(nrow(wc))) {
+  x0 <- 0.3 + (k - 1) * (pw + 0.07); xc <- x0 + pw / 2
+  grid.roundrect(xc, (H + 0.35) / 2, width = pw, height = H - 0.65, r = unit(0.2, "in"), default.units = "native",
+                 gp = gpar(fill = adjustcolor(pal$sky_low, 0.55), col = adjustcolor(pal$ink2, 0.3), lwd = 1.1))
+  hw <- wc$half_width_m[k] * sc
+  # ground: meadow in the clearing, forest floor outside
+  wash(c(x0 + 0.1, x0 + pw - 0.1, x0 + pw - 0.1, x0 + 0.1), c(0.58, 0.58, ground, ground), pal$hill1, jit = 0.01, base = 0.5)
+  wash(c(xc - hw, xc + hw, xc + hw, xc - hw), c(ground - 0.12, ground - 0.12, ground + 0.03, ground + 0.03), pal$meadow, jit = 0.008, base = 0.9)
+  flowers(round(14 * hw), c(xc - hw + 0.03, xc + hw - 0.03), c(ground - 0.06, ground + 0.06), s = 0.07)
+  # trees (about 20 m tall at the same scale) on both sides of the clearing
+  for (side in c(-1, 1)) {
+    from <- xc + side * (hw + 0.17); to <- if (side < 0) x0 + 0.22 else x0 + pw - 0.22
+    xs_t <- if (side * (to - from) >= 0) seq(from, to, by = side * 0.28) else numeric(0)
+    for (x in xs_t) spruce(x, ground - 0.02, runif(1, 17, 23) * sc, pal$spruce[1 + (round(x * 10) %% 3)])
+  }
+  # the mast, to scale
+  mh <- wc$mast_h[k] * sc
+  if (wc$mast[k] == "lattice") {
+    pylon(xc, ground, mh)
+  } else {
+    gp <- gpar(col = pal$trunk, lwd = 3, lineend = "round")
+    xs_p <- if (wc$mast[k] == "h") xc + c(-0.09, 0.09) else xc
+    for (x in xs_p) grid.lines(c(x, x), c(ground, ground + mh), default.units = "native", gp = gp)
+    aw <- if (wc$mast[k] == "h") 0.22 else 0.13
+    grid.lines(c(xc - aw, xc + aw), rep(ground + mh * 0.93, 2), default.units = "native", gp = gpar(col = pal$trunk, lwd = 2.2))
+  }
+  # width arrow and labels
+  ya <- ground + 2.55
+  for (sx in c(xc - hw, xc + hw)) grid.lines(c(sx, sx), c(ground + 0.05, ya + 0.12), default.units = "native",
+                                             gp = gpar(col = adjustcolor(pal$ink2, 0.55), lwd = 1, lty = 2))
+  grid.lines(c(xc - hw, xc + hw), c(ya, ya), default.units = "native",
+             arrow = arrow(ends = "both", length = unit(0.08, "in"), type = "open"), gp = gpar(col = pal$ink, lwd = 1.6))
+  label(xc, ya + 0.38, sprintf("%s m", format(wc$total[k])), size = 26)
+  label(xc, ya + 0.85, as.character(wc$kv_class[k]), size = 30, col = pal$ink)
+  label(xc, 1.03, tr(sprintf("%s m each side", format(wc$half_width_m[k], decimal.mark = ".")),
+                     sprintf("%s m på hver side", format(wc$half_width_m[k], decimal.mark = ","))), size = 16, col = pal$ink, bg = TRUE)
+  label(xc, 0.74, paste(tr(wc$kv_values[k], gsub(".", ",", gsub(", ", "; ", wc$kv_values[k]), fixed = TRUE)), "kV"),
+        size = 11, col = pal$ink2, font = body)
+}
+label(W / 2, 0.2, tr("All panels are drawn to the same scale (trees about 20 m tall)",
+                      "Alle panelene er tegnet i samme målestokk (trærne er om lag 20 m høye)"),
+      size = 13, col = pal$ink2, font = body, face = 3)
+done()
+
 message("Illustrations written to ", dir_img)
