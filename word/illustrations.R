@@ -3,7 +3,7 @@
 # Soft, painterly scenes drawn with grid: layered watercolour washes, rounded trees,
 # a powerline clearing with flowers and bees. Everything is generated, no external art.
 #
-# Output: word/img/ill_*.png
+# Output: word/img/ill_*.png (REPORT_LANG=nb: Norwegian labels, ill_*_nb.png)
 
 source(here::here("word", "ill_helpers.R"))
 
@@ -83,9 +83,9 @@ panel <- function(x0, kind, title, sub) {
   label(x0 + pw / 2, H - 0.75, title, size = 30)
   label(x0 + pw / 2, 0.75, sub, size = 16, col = pal$ink, bg = TRUE)
 }
-panel(0.33, "uncut", "Uncut", "trees and shrubs grow back")
-panel(5.5, "cut", "Cut", "standard clearing: branches left lying")
-panel(10.67, "remove", "Cut and remove", "debris removed: open, flowery ground")
+panel(0.33, "uncut", tr("Uncut", "Uhogd"), tr("trees and shrubs grow back", "trær og busker vokser opp igjen"))
+panel(5.5, "cut", tr("Cut", "Hogd"), tr("standard clearing: branches left lying", "vanlig rydding: kvisten blir liggende"))
+panel(10.67, "remove", tr("Cut and remove", "Hogd og fjernet"), tr("debris removed: open, flowery ground", "kvisten fjernet: åpen, blomsterrik bakke"))
 done()
 
 # ---- 3. stacking the map layers -------------------------------------------------
@@ -130,12 +130,12 @@ gain_cells <- function(f) {
     grid.polygon(p$x, p$y, default.units = "native", gp = gpar(fill = cols[1 + floor(val * 8)], col = adjustcolor("white", 0.5), lwd = 0.5))
   }
 }
-sheet(7.6, "#eef3f6", "1  Power lines and masts", "NVE Kraftnett", \(f) draw_lines(f))
-sheet(5.6, "#eef3f6", "2  Clearing width by voltage", "measured on aerial images", \(f) {
+sheet(7.6, "#eef3f6", tr("1  Power lines and masts", "1  Kraftledninger og master"), "NVE Kraftnett", \(f) draw_lines(f))
+sheet(5.6, "#eef3f6", tr("2  Clearing width by voltage", "2  Bredde etter spenning"), tr("measured on aerial images", "målt på flybilder"), \(f) {
   band(f, line_v1, 0.07, adjustcolor(pal$meadow2, 0.9)); band(f, line_v2, 0.045, adjustcolor(pal$meadow2, 0.9)); draw_lines(f, pal$ink2, 1, FALSE) })
-sheet(3.6, "#f1f4ea", "3  Forest", "SR16 forest map, NIBIO", \(f) forest_blobs(f))
-sheet(1.6, "#fbf3e6", "4  Predicted gain in bee species", "Sydenham et al. 2020", \(f) gain_cells(f))
-label(10.4, 9.55, "Map layers stacked on top of each other", size = 20, col = pal$ink2, hjust = 0, font = body, face = 3)
+sheet(3.6, "#f1f4ea", tr("3  Forest", "3  Skog"), tr("SR16 forest map, NIBIO", "skogkartet SR16, NIBIO"), \(f) forest_blobs(f))
+sheet(1.6, "#fbf3e6", tr("4  Predicted gain in bee species", "4  Gevinst i antall biearter"), tr("Sydenham et al. 2020", "Sydenham mfl. 2020"), \(f) gain_cells(f))
+label(10.4, 9.55, tr("Map layers stacked on top of each other", "Kartlagene lagt oppå hverandre"), size = 20, col = pal$ink2, hjust = 0, font = body, face = 3)
 done()
 
 # ---- 4. from corridor to management units --------------------------------------
@@ -167,7 +167,7 @@ for (k in seq_len(length(masts) - 1)) {
                  gp = gpar(fill = adjustcolor("#a9c99a", 0.55), col = prio[k], lwd = 4.5, linejoin = "round"))
   }
 }
-for (g in gaps) label(mean(g), y0 + 0.35 * sin(mean(g) / 2.3) + 0.55, "open field", size = 15, col = pal$ink2)
+for (g in gaps) label(mean(g), y0 + 0.35 * sin(mean(g) / 2.3) + 0.55, tr("open field", "åpen mark"), size = 15, col = pal$ink2)
 # the line and the masts (top view)
 grid.lines(xs, yc, default.units = "native", gp = gpar(col = pal$ink, lwd = 1.6))
 for (m in masts[-c(1, length(masts))]) {
@@ -176,8 +176,8 @@ for (m in masts[-c(1, length(masts))]) {
   grid.points(m, ym, pch = 4, size = unit(14, "pt"), default.units = "native", gp = gpar(col = pal$ink, lwd = 2.5))
 }
 label(3.3, 6.55, "mast", size = 20, bg = TRUE); arrow_hand(3.3, 6.25, 3.3, y0 + 0.35 * sin(3.3 / 2.3) + 0.35)
-label(7.6, 0.75, "span: from one mast to the next", size = 20, bg = TRUE); arrow_hand(7.6, 1.05, 7.6, y0 + 0.35 * sin(7.6 / 2.3) - 1.1)
-label(12.9, 6.45, "management unit:\nthe clearing where it runs through forest", size = 18, bg = TRUE)
+label(7.6, 0.75, tr("span: from one mast to the next", "spenn: fra én mast til den neste"), size = 20, bg = TRUE); arrow_hand(7.6, 1.05, 7.6, y0 + 0.35 * sin(7.6 / 2.3) - 1.1)
+label(12.9, 6.45, tr("management unit:\nthe clearing where it runs through forest", "skjøtselsenhet:\nkraftgata der den går gjennom skog"), size = 18, bg = TRUE)
 arrow_hand(13.2, 5.85, 13.2, y0 + 0.35 * sin(13.2 / 2.3) + 1.15)
 # legend
 lx <- 0.9; ly <- 0.75
@@ -185,8 +185,8 @@ grid.roundrect(2.45, 0.98, width = 4.7, height = 1.15, r = unit(0.1, "in"), defa
 for (k in 1:3) {
   grid.roundrect(lx + (k - 1) * 1.6, ly, width = 0.5, height = 0.32, r = unit(0.05, "in"), default.units = "native",
                  gp = gpar(fill = NA, col = c(pal$low, pal$med, pal$high)[k], lwd = 4))
-  label(lx + (k - 1) * 1.6 + 0.35, ly, c("low", "medium", "high")[k], size = 17, hjust = 0)
+  label(lx + (k - 1) * 1.6 + 0.35, ly, tr(c("low", "medium", "high"), c("lav", "middels", "høy"))[k], size = 17, hjust = 0)
 }
-label(lx - 0.25, ly + 0.5, "priority", size = 17, hjust = 0, col = pal$ink2)
+label(lx - 0.25, ly + 0.5, tr("priority", "prioritet"), size = 17, hjust = 0, col = pal$ink2)
 done()
 message("Illustrations written to ", dir_img)

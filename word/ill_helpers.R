@@ -5,6 +5,9 @@ suppressPackageStartupMessages({ library(grid); library(ragg) })
 set.seed(42)
 dir_img <- here::here("word", "img")
 dir.create(dir_img, showWarnings = FALSE, recursive = TRUE)
+# language of the labels: REPORT_LANG=nb draws Norwegian labels and writes ill_*_nb.png
+lang <- Sys.getenv("REPORT_LANG", "en")
+tr <- function(en, nb) if (lang == "nb") nb else en
 
 # ---- palette -------------------------------------------------------------------
 pal <- list(
@@ -29,6 +32,7 @@ body <- "Lato"
 
 # ---- helpers -------------------------------------------------------------------
 canvas <- function(file, w = 16, h = 9, res = 150, bg = pal$paper) {
+  if (lang != "en") file <- sub("\\.png$", paste0("_", lang, ".png"), file)
   agg_png(file.path(dir_img, file), width = w, height = h, units = "in", res = res, background = bg)
   pushViewport(viewport(xscale = c(0, w), yscale = c(0, h)))
 }

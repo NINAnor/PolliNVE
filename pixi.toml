@@ -40,3 +40,4 @@ management = "Rscript code/run_management.R"   # management units from the 27 No
 render     = "quarto render PolliNVE.qmd"
 webmap     = "Rscript code/7_webmap_tiles.R"   # PMTiles for the map viewer in docs/ (GitHub Pages)
 report     = { cmd = "quarto render PolliNVE_report.qmd", cwd = "word" }   # Word report (word/reference.docx: see word/make_reference.py)
+rapport    = { cmd = "quarto render PolliNVE_rapport.qmd", cwd = "word" }  # Norwegian Word report (illustrations: REPORT_LANG=nb Rscript word/illustrations.R)

@@ -1,0 +1,303 @@
+---
+title: "Plass til villbier under kraftledningene"
+subtitle: "Hvor det kan hjelpe villbiene mest å fjerne kvisten etter rydding av kraftgater på Sørøstlandet"
+author: "Megan Nowell, Norsk institutt for naturforskning (NINA)"
+date: today
+date-format: "D. MMMM YYYY"
+lang: nb
+format:
+  docx:
+    reference-doc: reference.docx
+    fig-dpi: 200
+    toc: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+# Norsk utgave av word/PolliNVE_report.qmd. Illustrasjonene med norsk tekst lages med
+# REPORT_LANG=nb Rscript word/illustrations.R (word/img/ill_*_nb.png).
+source(here::here("_common.R"))
+source(here::here("word", "ill_helpers.R"))
+library(knitr)
+library(patchwork)
+opts_chunk$set(dev = "ragg_png", dpi = 200)
+
+repo_url <- "https://github.com/NINAnor/PolliNVE"
+map_url  <- "https://ninanor.github.io/PolliNVE/"
+# norsk tallformat: mellomrom som tusenskille, komma som desimaltegn
+fmt <- function(x, d = 0) format(round(x, d), big.mark = " ", decimal.mark = ",", nsmall = d, scientific = FALSE)
+lab_nb <- function(x) fmt(x)
+img_nb <- function(f) here::here("word", "img", f)
+
+by_class <- read_csv(here("tables", "corridor_by_class.csv"), show_col_types = FALSE) |>
+  mutate(kv_class = factor(kv_class, levels = levels(corridor_classes$kv_class)))
+segments <- readRDS(file.path(dir_derived, "segments_area.rds"))
+msum <- read_csv(here("tables", "management_summary.csv"), show_col_types = FALSE)
+mval <- setNames(msum$value, msum$item)
+prio <- readRDS(file.path(dir_mgmt, "units_priority.rds")) |>
+  mutate(priority = factor(priority, levels = priority_levels))
+
+tot_km  <- sum(by_class$line_km)
+tot_daa <- mval[["Corridor footprint (daa)"]]
+forest_daa <- mval[["Management unit area (daa)"]]
+forest_pct <- 100 * forest_daa / tot_daa
+n_owner <- n_distinct(segments$eier)
+by_prio <- prio |> group_by(priority) |> summarise(n = n(), daa = sum(area_m2) / 1000, .groups = "drop") |>
+  mutate(pct = 100 * daa / sum(daa))
+p_daa <- setNames(by_prio$daa, by_prio$priority); p_pct <- setNames(by_prio$pct, by_prio$priority)
+
+prio_nb <- c(Low = "Lav", Medium = "Middels", High = "Høy", `No raster value` = "Ingen prediksjon")
+prio_cols <- c(Lav = pal$low, Middels = pal$med, `Høy` = pal$high, `Ingen prediksjon` = pal$none)
+level_nb <- c(Transmission = "Transmisjonsnett", Regional = "Regionalnett", Distribution = "Distribusjonsnett",
+              Production = "Produksjonsnett", Railway = "Jernbanenett", Unspecified = "Uspesifisert")
+tidy_owner <- function(x) str_to_title(x) |> str_replace_all("\\b(As|Asa|Sf|Da|Ba|Ks)\\b", \(m) toupper(m))
+
+theme_soft <- function(base = 17) {
+  theme_minimal(base_size = base, base_family = body) +
+    theme(plot.background = element_rect(fill = pal$paper, colour = NA),
+          panel.grid.major.y = element_blank(), panel.grid.minor = element_blank(),
+          panel.grid.major.x = element_line(colour = adjustcolor(pal$ink2, 0.12), linewidth = 0.4),
+          axis.text = element_text(colour = pal$ink2), axis.title = element_text(colour = pal$ink2),
+          plot.title = element_text(family = hand, size = base * 1.6, colour = pal$ink),
+          plot.subtitle = element_text(colour = pal$ink2), plot.title.position = "plot",
+          legend.position = "none", plot.margin = margin(12, 24, 12, 12))
+}
+round_bars <- function(df, title = NULL, pad = 0.62) {
+  ggplot(df, aes(y = y)) +
+    geom_segment(aes(x = 0, xend = max(v), yend = y), colour = adjustcolor(pal$ink2, 0.08), linewidth = 9, lineend = "round") +
+    geom_segment(aes(x = 0, xend = v, yend = y, colour = I(col)), linewidth = 9, lineend = "round") +
+    geom_text(aes(x = v, label = lab), hjust = -0.1, family = body, size = 5.2, colour = pal$ink) +
+    scale_x_continuous(labels = lab_nb, expand = expansion(mult = c(0.01, pad))) +
+    labs(x = NULL, y = NULL, title = title) + theme_soft()
+}
+```
+
+```{r hero}
+#| out-width: 100%
+include_graphics(img_nb("ill_landscape.png"))
+```
+
+## Hvorfor villbiene trenger hjelp
+
+Bier er de viktigste pollinatorene for ville planter og for mange matvekster. Nesten 90 % av verdens ville blomsterplanter er helt eller delvis avhengige av dyr for pollinering, og mer enn tre firedeler av de viktigste matvekstene har nytte av den (IPBES 2016). Honningbiene får mest oppmerksomhet, men det meste av arbeidet gjøres av villbiene, humlene og de mange solitære biene, og et rikt mangfold av ville pollinatorer gir bedre pollinering også der det er mange honningbier.
+
+Norge har om lag 210 arter av villbier. Mange av dem går tilbake, i Norge som i resten av Europa, selv om nedgangen her er mindre bratt enn i de mest intensivt drevne jordbruksområdene. På Norsk rødliste for arter 2015 var 30 % av de 208 bieartene som ble vurdert, rødlistet (Departementene 2018), og sju arter er nå vurdert som kritisk truet (Artsdatabanken 2021). De viktigste årsakene er velkjente: blomsterrike leveområder går tapt og blir oppstykket når gamle slåtteenger og beitemarker legges ned, gror igjen eller drives mer intensivt, og i tillegg kommer plantevernmidler, skadelige fremmede arter og klimaendringer (IPBES 2016; Departementene 2018).
+
+### En nasjonal strategi for villbier
+
+I 2018 la regjeringen fram en *Nasjonal pollinatorstrategi* ([Departementene 2018](https://www.regjeringen.no/contentassets/3e16b8410e704d54af40bcb3e687fb4e/national-pollinator-strategy.pdf)). Hovedmålet er å sikre levedyktige bestander av villbier og andre pollinerende insekter, slik at pollineringen i matproduksjonen og i naturlige økosystemer opprettholdes. For å nå dit etterlyser strategien mer kunnskap om hva som er gode leveområder og hvilke tiltak som virker, mindre tap av leveområder og mer sammenhengende gode leveområder, og at denne kunnskapen deles med dem som forvalter arealene.
+
+Strategien nevner kraftledninger direkte:
+
+- Den regner **arealene under kraftledninger** blant områdene som er viktige for pollinatorer, sammen med hogstflater og skogkanter, veikanter og naturbeitemarker og slåttemarker.
+- Den ber **energisektoren** om å prioritere hensynet til pollinatorer i skjøtselen av arealene sine.
+- Den peker på at arealene under kraftledninger må skjøttes jevnlig for ikke å gro igjen, og at de kan være gode leveområder for pollinatorer *hvis de skjøttes på en måte som fremmer blomsterplanter*. Den viser til feltforsøkene på Østlandet, der de beste resultatene kom i kraftgater der trær og kvist ble **hogd og fjernet** (Sydenham mfl. 2016, 2020).
+
+Dette prosjektet tar det siste punktet et skritt videre: fra å vite *hvilken* skjøtsel som virker best, til å vite *hvor* den vil gjøre størst forskjell.
+
+::: {custom-style="Block Text"}
+**Få mest mulig ut av kraftgatene som allerede finnes.** Å rydde skog for kraftledninger har en miljøkostnad. De åpne stripene deler opp skogen, lager nye skogkanter, utsetter trærne langs dem for vind og bryter forbindelsen mellom rotsystemene og soppnettverkene til trærne på hver side. Kraftgatene som finnes, må dessuten holdes åpne av hensyn til sikkerheten på ledningene, og ryddes derfor med noen års mellomrom. Innenfor disse kraftgatene har det betydning for villbiene hvordan ryddingen gjøres, og en liten endring i rutinene kan gjøre mange av dem til bedre leveområder for arter som går tilbake.
+:::
+
+## Prosjektet PolliNVE
+
+Norges vassdrags- og energidirektorat (NVE) ba NINA om å lage kartlag som viser hvor bievennlig skjøtsel av kraftgater vil gjøre størst forskjell på Sørøstlandet. Prosjektet bygger på et feltforsøk og de fagfellevurderte prediksjonsmodellene til Sydenham, Moe & Eldegard ([2020](https://www.sciencedirect.com/science/article/pii/S0169204619301185)), og kobler dem til NVEs eget kart over kraftnettet.
+
+Resultatet er et sett med **skjøtselsenheter**: de delene av hver kraftgate som går gjennom skog, delt opp fra én mast til den neste. Hver enhet har en **prioritet** for skjøtsel (lav, middels eller høy) ut fra hvor mange flere biearter som ventes hvis kvisten fjernes. Enhetene kan utforskes i et kartinnsyn på nett: `r map_url`.
+
+### Hva går skjøtselen ut på?
+
+Når en kraftgate ryddes, blir trær og busker hogd og som regel liggende der de faller. I et feltforsøk i 19 kraftgater sammenlignet Sydenham og kolleger tre behandlinger:
+
+```{r fig-treatments}
+#| fig-cap: "De tre behandlingene som ble testet i feltforsøket (Sydenham mfl. 2016, 2020)."
+#| out-width: 100%
+include_graphics(img_nb("ill_treatments_nb.png"))
+```
+
+Når kvisten blir liggende, dekker den bakken med et tykt lag av hogstavfall. Fjernes den, åpnes bakken for blomsterplanter og for de mange biene som bygger reir i jorda. **Hogst og fjerning** ga flest biearter, men bare der jorda er produktiv og kraftgata domineres av urter heller enn av lyngarter som røsslyng og blåbær (Sydenham mfl. 2016, 2020). Fordi disse forholdene kan forutsies fra kart (høyde over havet, terreng, markas produktivitet, klima og skogen rundt), kunne gevinsten av å fjerne hogstavfallet predikeres for hele regionen i ruter på 50 × 50 m (Sydenham mfl. 2020).
+
+::: {custom-style="Block Text"}
+**Spørsmålet prosjektet svarer på.** Kraftgatene under ledningene må ryddes uansett. Det prosjektet kartlegger, er *hvor det å fjerne det hogde virket vil gi en ekstra gevinst for villbiene*, sammenlignet med den vanlige praksisen der det blir liggende på bakken.
+:::
+
+## Slik ble kartene laget
+
+Vi kombinerte fire kartlag (@fig-layers). Hele metoden, med all kode, er dokumentert i prosjektets GitHub-repositorium (`r repo_url`). Kort fortalt:
+
+```{r fig-layers}
+#| fig-cap: "De fire kartlagene som ble kombinert."
+#| out-width: 85%
+include_graphics(img_nb("ill_layers_nb.png"))
+```
+
+1. **Kraftledninger og master.** Alle luftledninger og master i studieområdet ble hentet fra NVEs datasett Kraftnett.
+2. **Bredden på kraftgata.** Bredden avhenger av spenningen. Den ble målt på flybilder for hvert spenningsnivå, fra om lag 5 m for de minste ledningene til 40 m for 420 kV-ledningene. Der flere ledninger går side om side, deler de én bredere kraftgate.
+3. **Skog.** Bare de delene av kraftgatene som går gjennom skog, kan skjøttes på denne måten, så kraftgatene ble kombinert med NIBIOs skogkart SR16.
+4. **Forventet gevinst for biene.** For hver del av kraftgata hentet vi den predikerte gevinsten i antall biearter ved å hogge *og* fjerne hogstavfallet, sammenlignet med vanlig hogst (Sydenham mfl. 2020).
+
+Kraftgatene ble så delt opp i **spenn**, fra én mast til den neste, fordi det er en praktisk enhet når arbeid langs en ledning skal planlegges. Der et spenn går gjennom skog, er den delen av det en **skjøtselsenhet** (@fig-units). Svært små biter (under `r frag_min_m2` m²) ble tatt ut, med mindre de hadde høy forventet gevinst. Da ble de slått sammen med nærmeste enhet, i samme spenn eller i det neste.
+
+```{r fig-units}
+#| fig-cap: "Fra kraftgate til skjøtselsenheter. Hver enhet har omriss i fargen til prioriteten sin."
+#| out-width: 100%
+include_graphics(img_nb("ill_units_nb.png"))
+```
+
+**Prioriteten** til hver enhet bygger på medianen av den predikerte gevinsten i antall biearter hvis hogstavfallet fjernes:
+
+- **Høy**: minst én biart til ventes (gevinst på 1 eller mer).
+- **Middels**: en liten gevinst (mellom 0 og 1).
+- **Lav**: ingen gevinst ventes (under 0).
+
+## Resultater
+
+### Kraftledningene og kraftgatene
+
+```{r fig-keys}
+#| fig-width: 16
+#| fig-height: 4.2
+#| out-width: 100%
+#| fig-cap: "Kraftgatene i studieområdet i tall."
+grid.newpage()
+pushViewport(viewport(xscale = c(0, 16), yscale = c(0, 4.2)))
+grid.rect(gp = gpar(fill = pal$paper, col = NA))
+cards <- list(
+  list(fmt(tot_km), "km luftledning", pal$pylon),
+  list(fmt(tot_daa / 1000), "km² kraftgate", pal$meadow2),
+  list(paste0(fmt(forest_pct), " %"), "av kraftgata går\ngjennom skog", pal$hill2),
+  list(fmt(n_owner), "nettselskaper eier\nledningene", pal$med)
+)
+for (k in seq_along(cards)) {
+  x <- 2.05 + (k - 1) * 3.95
+  grid.roundrect(x, 2.1, width = 3.6, height = 3.4, r = unit(0.25, "in"), default.units = "native",
+                 gp = gpar(fill = "white", col = adjustcolor(pal$ink2, 0.2), lwd = 1.5))
+  grid.circle(x, 3.15, 0.38, default.units = "native", gp = gpar(fill = adjustcolor(cards[[k]][[3]], 0.85), col = NA))
+  label(x, 2.05, cards[[k]][[1]], size = 40, font = body, face = 2)
+  label(x, 0.95, cards[[k]][[2]], size = 19)
+}
+```
+
+Det er `r fmt(tot_km)` km luftledninger i studieområdet. Kraftgatene deres dekker `r fmt(tot_daa)` daa (`r fmt(tot_daa / 1000)` km²). Det meste av ledningslengden er i distribusjonsnettet (10–22 kV), men de brede kraftgatene til høyspentledningene (132–420 kV) utgjør en stor del av arealet (@fig-type).
+
+```{r fig-type}
+#| fig-width: 12
+#| fig-height: 7.5
+#| out-width: 90%
+#| fig-cap: "Areal av kraftgatene (stolper) og ledningslengde etter spenningsklasse og nettnivå."
+a <- by_class |> filter(line_km > 1) |>
+  transmute(y = fct_rev(kv_class), v = area_daa, lab = sprintf("%s daa · %s km", fmt(area_daa), fmt(line_km)), col = pal$hill2) |>
+  round_bars("Etter spenning")
+lv <- segments |> mutate(level = level_nb[str_remove(level, " \\(.*")]) |>
+  group_by(level) |> summarise(daa = sum(area_m2) / 1000, km = sum(len_in_aoi_m, na.rm = TRUE) / 1000) |>
+  filter(daa > 100) |>
+  transmute(y = fct_reorder(level, daa), v = daa, lab = sprintf("%s daa · %s km", fmt(daa), fmt(km)), col = pal$mount2) |>
+  round_bars("Etter nettnivå")
+a / lv
+```
+
+```{r fig-owner}
+#| fig-width: 12
+#| fig-height: 5
+#| out-width: 100%
+#| fig-cap: "Areal av kraftgatene og ledningslengde for de ti nettselskapene med størst kraftgateareal."
+own <- segments |> group_by(eier) |>
+  summarise(daa = sum(area_m2) / 1000, km = sum(len_in_aoi_m, na.rm = TRUE) / 1000, .groups = "drop") |>
+  arrange(desc(daa))
+others <- own |> slice(-(1:10)) |>
+  summarise(eier = sprintf("Andre (%d selskaper)", n()), daa = sum(daa), km = sum(km))
+bind_rows(head(own, 10) |> mutate(eier = tidy_owner(eier)), others) |>
+  transmute(y = fct_rev(fct_inorder(eier)), v = daa, lab = sprintf("%s daa · %s km", fmt(daa), fmt(km)),
+            col = ifelse(str_starts(eier, "Andre"), pal$none, pal$hill2)) |>
+  round_bars()
+```
+
+### Hvor mye av kraftgata går gjennom skog?
+
+Om lag `r fmt(forest_pct)` % av kraftgatearealet, `r fmt(forest_daa)` daa, går gjennom skog (@fig-forest). Resten krysser jordbruksmark, myr, vann, veier og bebygd areal, der det ikke er aktuelt å fjerne kvist etter rydding.
+
+```{r fig-forest}
+#| fig-width: 12
+#| fig-height: 3.6
+#| out-width: 100%
+#| fig-cap: !expr 'sprintf("Hvert symbol er 1 %% av kraftgatearealet: %s %% går gjennom skog (trær), resten gjennom åpen mark (blomster).", fmt(forest_pct))'
+grid.newpage()
+pushViewport(viewport(xscale = c(0, 25), yscale = c(0, 6)))
+grid.rect(gp = gpar(fill = pal$paper, col = NA))
+nf <- round(forest_pct)
+for (k in 0:99) {
+  x <- 1.5 + (k %/% 5) * 1.15; y <- 4.9 - (k %% 5) * 1.0
+  if (k < nf) spruce(x, y - 0.42, 0.85, pal$spruce[1 + k %% 3]) else {
+    grid.circle(x, y, 0.3, default.units = "native", gp = gpar(fill = pal$meadow, col = NA))
+    grid.points(x + c(-0.12, 0.1, 0, 0.14), y + c(0.05, 0.1, -0.12, -0.08), pch = 16, size = unit(5, "pt"),
+                default.units = "native", gp = gpar(col = pal$flower[c(1, 2, 4, 5)]))
+  }
+}
+```
+
+### Hvor hjelper det mest å fjerne hogstavfallet?
+
+```{r fig-priority}
+#| fig-width: 12
+#| fig-height: 3.4
+#| out-width: 100%
+#| fig-cap: "Areal av skjøtselsenhetene i hver prioritetsklasse (antall enheter i parentes)."
+by_prio |>
+  mutate(prio = factor(prio_nb[as.character(priority)], levels = prio_nb)) |>
+  transmute(y = fct_rev(prio), v = daa, lab = sprintf("%s daa  (%s %%, %s enheter)", fmt(daa), fmt(pct), fmt(n)),
+            col = prio_cols[as.character(prio)]) |>
+  round_bars(pad = 0.85) + theme(axis.text.y = element_text(family = hand, size = 24, colour = pal$ink))
+```
+
+Av de `r fmt(forest_daa)` daa kraftgate i skog har `r fmt(p_daa[["High"]])` daa (`r fmt(p_pct[["High"]])` %) **høy** prioritet: å fjerne hogstavfallet ventes å gi minst én biart til. Ytterligere `r fmt(p_pct[["Medium"]])` % har **middels** prioritet. For om lag to tredeler av arealet (`r fmt(p_pct[["Low"]])` %) ventes ingen gevinst, for det meste der kraftgatene går gjennom karrig, lyngdominert skog i høyereliggende strøk. @fig-map viser hvor enhetene i hver klasse ligger.
+
+```{r fig-map}
+#| fig-width: 9
+#| fig-height: 10
+#| out-width: 80%
+#| fig-cap: "Skjøtselsenheter etter prioritet (ett punkt per enhet; høy prioritet tegnet øverst). Utforsk enhetene i detalj i kartinnsynet på nett."
+aoi <- st_read(path_aoi, quiet = TRUE) |> st_transform(crs_mgmt)
+prio |> filter(priority != "No raster value") |>
+  arrange(match(priority, c("Low", "Medium", "High"))) |>
+  mutate(prio = factor(prio_nb[as.character(priority)], levels = prio_nb[1:3])) |>
+  ggplot() +
+  geom_sf(data = aoi, fill = adjustcolor(pal$meadow, 0.25), colour = pal$ink2, linewidth = 0.4) +
+  geom_point(aes(x, y, colour = prio, size = prio), stroke = 0) +
+  scale_size_manual(values = c(Lav = 0.25, Middels = 0.45, `Høy` = 0.9), guide = "none") +
+  scale_colour_manual(values = prio_cols, name = NULL, guide = guide_legend(override.aes = list(size = 4))) +
+  coord_sf(crs = st_crs(crs_mgmt), datum = NA) + labs(x = NULL, y = NULL) +
+  theme_soft() + theme(legend.position = "bottom", legend.text = element_text(family = hand, size = 22),
+                       panel.grid.major = element_blank())
+```
+
+## Slik bruker du kartene
+
+**Kartinnsynet på nett** (`r map_url`) viser omrisset av hver skjøtselsenhet farget etter prioritet, oppå flyfoto, et vanlig kart eller et topografisk kart (velges med den lille kartlagsknappen øverst til høyre). Klikk på en enhet for å se de predikerte verdiene, spenningen og eieren av ledningen og mastene i hver ende. Når du zoomer inn, vises kraftledningene (med spenning) og mastene, og skogkartet SR16 (treslag, bonitet, volum, alder og høyde) kan slås på.
+
+::: {custom-style="Block Text"}
+**Husk.** Prioritetene er prediksjoner, ikke målinger. De bygger på et feltforsøk i 19 kraftgater og på prediksjonsruter på 50 × 50 m, som ofte er bredere enn selve kraftgata. Skogkartet og kraftledningsdataene kan være utdaterte enkelte steder. Bruk kartet til å velge hvor dere skal se først, og sjekk kraftgata i felt før arbeidet planlegges. Grensene for lav, middels og høy prioritet er foreløpige.
+:::
+
+## Data og kreditering
+
+- Kraftledninger og master: NVE Kraftnett (Norges vassdrags- og energidirektorat), lastet ned 27. november 2026.
+- Skog: skogressurskartet SR16, NIBIO (Norsk institutt for bioøkonomi).
+- Predikert artsrikdom av bier og effekter av skjøtsel: Sydenham, Moe & Eldegard (2020), <https://www.sciencedirect.com/science/article/pii/S0169204619301185>.
+- Analyse, kart og illustrasjoner: Megan Nowell (NINA). Prosjektleder: Markus A.K. Sydenham (NINA). På oppdrag fra NVE.
+
+## Referanser
+
+Artsdatabanken (2021). *Norsk rødliste for arter 2021*. Artsdatabanken, Trondheim.
+
+Departementene (2018). *Nasjonal pollinatorstrategi: en strategi for levedyktige bestander av villbier og andre pollinerende insekter*. Oslo. Engelsk utgave: <https://www.regjeringen.no/contentassets/3e16b8410e704d54af40bcb3e687fb4e/national-pollinator-strategy.pdf>
+
+Eldegard, K., Eyitayo, D. L., Lie, M. H. & Moe, S. R. (2017). Can powerline clearings be managed to promote insect-pollinated plants and species associated with semi-natural grasslands? *Landscape and Urban Planning* 167, 419–428.
+
+IPBES (2016). *Summary for policymakers of the assessment report of the Intergovernmental Science-Policy Platform on Biodiversity and Ecosystem Services on pollinators, pollination and food production*. IPBES secretariat, Bonn.
+
+Sydenham, M. A. K., Moe, S. R., Stanescu-Yadav, D. N., Totland, Ø. & Eldegard, K. (2016). The effects of habitat management on the species, phylogenetic and functional diversity of bees are modified by the environmental context. *Ecology and Evolution* 6, 961–973. <https://doi.org/10.1002/ece3.1963>
+
+Sydenham, M. A. K., Moe, S. R. & Eldegard, K. (2020). When context matters: Spatial prediction models of environmental conditions can identify target areas for wild bee habitat management interventions. *Landscape and Urban Planning* 193, 103673. <https://www.sciencedirect.com/science/article/pii/S0169204619301185>
