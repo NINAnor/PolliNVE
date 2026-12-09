@@ -1,6 +1,6 @@
 # Making map layers available for wild-bee-friendly management of powerline clearings in south-eastern Norway
 Megan Nowell
-2026-11-27
+2026-12-08
 
 - [1. Introduction](#1-introduction)
 - [2. Data sources](#2-data-sources)
@@ -23,12 +23,40 @@ Megan Nowell
 | **Principal investigator (NINA)** | Markus A.K. Sydenham |
 | **Contractor** | NVE (Randi Osen) |
 | **Analysis by** | Megan Nowell (NINA) |
+| **Bee prediction models** | Sydenham, Moe & Eldegard (2020), *Landscape and Urban Planning* 193, 103673 ([peer-reviewed paper](https://www.sciencedirect.com/science/article/pii/S0169204619301185)) |
+| **Interactive map** | <https://ninanor.github.io/PolliNVE/> |
 
 ## 1. Introduction
 
 <!--# Written by Megan Nowell -->
 
-*To be written.*
+Wild bees are important pollinators of wild plants and crops, and many
+species are in decline, both globally and in Norway. In the 2015
+Norwegian Red List, 30 % of the 208 bee species assessed were
+red-listed. The main threats are the loss and fragmentation of
+flower-rich habitat, pesticides, harmful alien species and climate
+change.
+
+Norway’s *National pollinator strategy* ([Norwegian Ministries
+2018](https://www.regjeringen.no/contentassets/3e16b8410e704d54af40bcb3e687fb4e/national-pollinator-strategy.pdf))
+aims to secure viable populations of wild bees and other pollinating
+insects. It lists land beneath power lines among the areas that are
+important for pollinators, and asks the energy sector to prioritise
+consideration for pollinators in how it manages its land. The land under
+power lines has to be cleared regularly to keep it from becoming
+overgrown, and the strategy notes that it can be good habitat for
+pollinators if it is managed in a way that favours flowering plants. It
+points to field experiments in eastern Norway in which clearings where
+the branches and trees were cut *and removed* had the most bee species
+(Sydenham et al. 2016, 2020).
+
+This project builds on that work. It combines the prediction maps of
+[Sydenham et
+al. (2020)](https://www.sciencedirect.com/science/article/pii/S0169204619301185)
+with NVE’s map of the power grid to show where, within the existing
+powerline clearings in forest in south-eastern Norway, removing the cut
+wood would give the largest additional benefit for wild bees. The
+management treatments are described in section 5.
 
 ## 2. Data sources
 
@@ -80,24 +108,59 @@ Norway (`data/aoi.shp`, ETRS89 / UTM zone 32N).
 ### 2.3 Predicted management effects
 
 `Predicted management effects.tif` is a raster with 5 bands. The cells
-are 50 m and the CRS is WGS 84 / UTM zone 33N (EPSG:32633). That is a
-different CRS from the powerline data, so the raster has to be
-reprojected before the two are combined.
+are 50 m and the CRS is WGS 84 / UTM zone 33N (EPSG:32633). WGS 84 and
+ETRS89 differ by less than 1 m in the study area, so the raster is used
+on its own grid and only relabelled to EPSG:25833 (section 3.4, step 8).
+
+The raster comes from Sydenham, Moe & Eldegard
+([2020](https://www.sciencedirect.com/science/article/pii/S0169204619301185)),
+*When context matters: Spatial prediction models of environmental
+conditions can identify target areas for wild bee habitat management
+interventions* (Landscape and Urban Planning 193, 103673). It predicts
+the number of wild bee species in powerline clearings in south-eastern
+Norway under three management regimes, which were tested in a field
+experiment in 19 clearings (plots 30 m long across the full width of the
+clearing, with bees caught in window traps in 2013):
+
+- **Uncut** (control): the trees and shrubs are left standing.
+- **Cut**: the standard maintenance clearing, with the cut wood left on
+  the ground.
+- **Cut and remove**: the clearing is cut and the cut wood is removed.
+
+Section 5 describes the three treatments and how this project uses them.
+
+Removing the debris gave the largest increase in bee species richness
+(Sydenham et al. [2016](https://doi.org/10.1002/ece3.1963), 2020), but
+only where the vegetation is dominated by forbs, on productive soils at
+low elevation. Where the vegetation is dominated by dwarf shrubs (poor
+soils, higher elevation), the gain was small or absent. The plant
+community (the first axis of an NMDS ordination, from dwarf-shrub to
+forb dominated) was predicted for every 50 m cell from elevation,
+terrain ruggedness, site productivity (AR50), climate, tree cover and
+wetlands in the surroundings, and the width of the clearing. Combined
+with the experiment, this gives the predicted bee species richness under
+each regime, and the difference between them, for every cell
+(<a href="#tbl-mgmt" class="quarto-xref">Table 2</a>). The difference
+*cut and remove* minus *cut* (`CutRemoveVsCut`) is the expected gain
+from removing the debris after the normal clearing, and is used here to
+set the management priority (section 4.1). The predictions apply to
+powerline clearings in forest in this region, and are based on a limited
+number of experimental sites.
 
 <div id="tbl-mgmt">
 
-Table 2: Bands in *Predicted management effects.tif*. The descriptions
-are to be completed.
+Table 2: Bands in *Predicted management effects.tif* (Sydenham et
+al. 2020). Values are predicted numbers of wild bee species.
 
 <div class="cell-output-display">
 
-| Band | Name              |   Min |   Max | Description |
-|-----:|:------------------|------:|------:|:------------|
-|    1 | BeeSRcontrol      |  0.00 |  6.51 |             |
-|    2 | BeeSRcut          |  0.00 | 19.09 |             |
-|    3 | BeeSRcutANDremove |  0.00 | 56.41 |             |
-|    4 | CutRemoveVsCut    | -3.20 | 37.32 |             |
-|    5 | CutRemoveVsUnCut  | -1.45 | 50.45 |             |
+| Band | Name | Min | Max | Description |
+|---:|:---|---:|---:|:---|
+| 1 | BeeSRcontrol | 0.00 | 6.51 | Predicted bee species richness, uncut (control) |
+| 2 | BeeSRcut | 0.00 | 19.09 | Predicted bee species richness, cut and left on the ground (standard clearing) |
+| 3 | BeeSRcutANDremove | 0.00 | 56.41 | Predicted bee species richness, cut and debris removed |
+| 4 | CutRemoveVsCut | -3.20 | 37.32 | Difference: cut and remove minus cut (gain from removing the debris); used for the priority |
+| 5 | CutRemoveVsUnCut | -1.45 | 50.45 | Difference: cut and remove minus uncut |
 
 </div>
 
@@ -605,10 +668,16 @@ rm(vpts)
 </details>
 
 **3. Find lines that share a corridor.** Two pieces of different lines
-run in parallel if their bearings differ by less than 20° and each
-piece’s mid-point lies within the other’s reach (the sum of the two
-half-widths). Pieces linked by parallel pairs, and joined end to end
-along each line, form a shared corridor.
+run in parallel if their bearings differ by less than 20° and the
+mid-point of at least one of them lies alongside the other piece (it
+projects onto it), within the sum of the two half-widths. This also
+catches lines whose masts are not opposite each other (a short piece
+lies alongside a long one), and lines digitised on top of each other.
+Pieces that only continue each other end to end do not overlap and are
+not paired. Pieces linked by parallel pairs, and joined end to end along
+each line, form a shared corridor. Without this step, the span seeds of
+lines in the same clearing alternate, and the corridor is cut into a
+saw-tooth of small pieces.
 
 <details class="code-fold">
 <summary>Code</summary>
@@ -626,16 +695,29 @@ rm(bb)
 pairs <- tibble(i = rep(seq_along(cand), lengths(cand)), j = unlist(cand)) |> filter(i < j)
 rm(cand)
 P <- pieces
+# two pieces of different lines are parallel if their bearings differ by less than angle_tol
+# and the midpoint of at least one of them lies alongside the other (its projection falls
+# inside the other piece) within the two half-widths. Pieces that only continue each other
+# end to end do not overlap and are not paired; pieces with offset masts are, because the
+# shorter piece lies alongside the longer one.
+along <- function(px, py, ax, ay, bx, by) {        # position of the projection on a -> b (0-1)
+  dx <- bx - ax; dy <- by - ay
+  ((px - ax) * dx + (py - ay) * dy) / pmax(dx^2 + dy^2, 1e-9)
+}
 pairs <- pairs |>
   filter(P$seg[i] != P$seg[j]) |>
-  filter(!(P$k0[i] %in% c(P$k0[j], P$k1[j]) | P$k1[i] %in% c(P$k0[j], P$k1[j]))) |>  # touching
   mutate(dang = abs(P$bearing[i] - P$bearing[j]), dang = pmin(dang, 180 - dang)) |>
   filter(dang < angle_tol) |>
   mutate(D = P$half_width_m[i] + P$half_width_m[j],
          d_ij = pt_seg(P$mx[i], P$my[i], P$x0[j], P$y0[j], P$x1[j], P$y1[j])$d,
-         d_ji = pt_seg(P$mx[j], P$my[j], P$x0[i], P$y0[i], P$x1[i], P$y1[i])$d) |>
-  filter(d_ij <= D, d_ji <= D) |>
-  mutate(sep = (d_ij + d_ji) / 2)
+         d_ji = pt_seg(P$mx[j], P$my[j], P$x0[i], P$y0[i], P$x1[i], P$y1[i])$d,
+         t_ij = along(P$mx[i], P$my[i], P$x0[j], P$y0[j], P$x1[j], P$y1[j]),
+         t_ji = along(P$mx[j], P$my[j], P$x0[i], P$y0[i], P$x1[i], P$y1[i]),
+         ok_ij = t_ij > 0 & t_ij < 1 & d_ij <= D,
+         ok_ji = t_ji > 0 & t_ji < 1 & d_ji <= D) |>
+  filter(ok_ij | ok_ji) |>
+  mutate(sep = pmin(ifelse(ok_ij, d_ij, Inf), ifelse(ok_ji, d_ji, Inf))) |>
+  select(-t_ij, -t_ji, -ok_ij, -ok_ji)
 
 # pieces with a parallel partner, joined end to end at simple (degree-2) vertices, form
 # chains (one per line); chains linked by parallel pairs form a shared-corridor group
@@ -737,22 +819,50 @@ pieces <- pieces |>
 
 **5. Make the spans.** Along each reference line or single line, a span
 runs from one mast to the next. A span also ends where a line starts or
-ends, or enters or leaves a shared corridor. Shared corridors get a
-corridor ID starting with `P`. Single lines between junctions get one
-starting with `S`.
+ends, or enters or leaves a shared corridor. Some lines have two
+vertices a metre or two apart at the same mast, so a mast only starts a
+new span if it is at least 10 m along the line from the previous break,
+is not the same mast again, and is at least 10 m before the next forced
+break (line end or corridor change). Without this, many spans would be
+only a few metres long. Shared corridors get a corridor ID starting with
+`P`. Single lines between junctions get one starting with `S`.
 
 <details class="code-fold">
 <summary>Code</summary>
 
 ``` r
+# A span breaks where a line starts, has a gap, or enters or leaves a shared corridor
+# (forced breaks), and at masts. Some lines have two vertices a metre or two apart at the
+# same mast, which would make spans of a few metres; a mast vertex therefore only starts a
+# new span if it is at least min_span_m along the line from the previous break, is not the
+# same mast as the previous break, and is at least min_span_m before the next forced break.
+mast_breaks <- function(d0, len, forced, cand, mast) {
+  n <- length(d0); brk <- forced
+  d_end <- d0 + len
+  # start of the next forced break (or the end of the run) for every piece
+  nxt <- rev(cummin(rev(ifelse(c(forced[-1], TRUE), c(d0[-1], d_end[n]), Inf))))
+  last_d <- d0[1]; last_m <- NA_character_
+  for (k in seq_len(n)) {
+    if (forced[k]) { last_d <- d0[k]; last_m <- mast[k]; next }
+    if (cand[k] && d0[k] - last_d >= min_span_m && nxt[k] - d0[k] >= min_span_m &&
+        !identical(mast[k], last_m)) {
+      brk[k] <- TRUE; last_d <- d0[k]; last_m <- mast[k]
+    }
+  }
+  brk
+}
 seeds <- pieces |>
   filter(role != "covered") |>
   arrange(seg, vi) |>
   group_by(seg) |>
-  mutate(brk = row_number() == 1 | vi != lag(vi) + 1 |
-           verts$on_mast[match(k0, verts$key)] |
-           coalesce(group != lag(group), !is.na(group) | !is.na(lag(group)))) |>
+  mutate(forced = row_number() == 1 | vi != lag(vi) + 1 |
+           coalesce(group != lag(group), !is.na(group) | !is.na(lag(group))),
+         cand = verts$on_mast[match(k0, verts$key)],
+         mast0 = verts$mast_id[match(k0, verts$key)],
+         d0 = cumsum(len) - len,
+         brk = mast_breaks(d0, len, forced, cand, mast0)) |>
   ungroup() |>
+  select(-forced, -cand, -mast0, -d0) |>
   mutate(span_id = cumsum(brk))
 
 # corridors: shared-corridor groups, and chains of single pieces between junctions
@@ -860,11 +970,15 @@ span_poly <- bind_rows(
 
 </details>
 
-**7. Intersect with forest.** Forest is taken from *Nasjonalt grunnkart
-for arealanalyse* (NIBIO, 2025 version), as polygons with
-`arealdekkeniva1 = skog`. Each connected piece of forest in a span
-becomes one management unit with its own `polygon_id`. Pieces in the
-same span share a `span_id`.
+**7. Intersect with forest.** Forest is taken from *Skogressurskart
+SR16* (NIBIO, vector version 2025, EPSG:25833). Only the geometry is
+used: the SR16 polygons are dissolved into one forest mask, and no SR16
+attributes are carried over. Each span is overlaid with the mask, and
+each connected piece of forest in a span becomes one management unit
+with its own `polygon_id`. The units are therefore the corridor in
+forested areas. Pieces in the same span share a `span_id`. The owner and
+grid level of the line are added from Kraftlinje. In a shared corridor,
+the owners of all the parallel lines are listed as well.
 
 <details class="code-fold">
 <summary>Code</summary>
@@ -873,10 +987,9 @@ same span share a `span_id`.
 span_poly <- readRDS(file.path(dir_mgmt, "span_polygons.rds"))
 spans     <- readRDS(file.path(dir_mgmt, "spans.rds"))
 stopifnot(st_crs(span_poly)$epsg == crs_mgmt)
-gk_layer <- "grunnkartflate"
-gk_info <- st_layers(path_grunnkart)
-stopifnot(gk_layer %in% gk_info$name,
-          st_crs(gk_info$crs[[match(gk_layer, gk_info$name)]])$epsg == crs_mgmt)
+sr16_info <- st_layers(path_sr16)
+stopifnot(sr16_layer %in% sr16_info$name,
+          st_crs(sr16_info$crs[[match(sr16_layer, sr16_info$name)]])$epsg == crs_mgmt)
 
 # each span goes to the tile that holds its centroid; forest is read for the
 # bounding box of those spans, so spans are not cut at tile edges
@@ -884,31 +997,42 @@ cent <- st_coordinates(st_point_on_surface(st_geometry(span_poly)))
 span_poly$tile <- paste(floor(cent[, 1] / tile_size), floor(cent[, 2] / tile_size))
 tiles <- split(seq_len(nrow(span_poly)), span_poly$tile)
 
-sql <- paste0("SELECT arealdekkeniva2, skogbonitet FROM ", gk_layer, " WHERE arealdekkeniva1 = 'skog'")
 units <- vector("list", length(tiles))
 for (k in seq_along(tiles)) {
   sp <- span_poly[tiles[[k]], ]
-  wkt <- st_as_text(st_as_sfc(st_bbox(sp)))
-  forest <- st_read(path_grunnkart, query = sql, wkt_filter = wkt, quiet = TRUE)
+  bb <- st_as_sfc(st_bbox(sp))
+  forest <- st_read(path_sr16, query = paste("SELECT gid FROM", sr16_layer),
+                    wkt_filter = st_as_text(bb), quiet = TRUE)
   if (nrow(forest) == 0) next
-  forest <- forest |> st_set_geometry("geometry") |> st_crop(st_bbox(sp)) |> st_make_valid() |>
-    st_collection_extract("POLYGON", warn = FALSE)
-  forest <- forest[lengths(st_intersects(forest, sp)) > 0, ]
-  if (nrow(forest) == 0) next
-  x <- suppressWarnings(st_intersection(sp |> select(span_id), forest |> select(arealdekkeniva2, skogbonitet)))
-  x <- st_collection_extract(x, "POLYGON", warn = FALSE)
-  # one unit per span and connected forest fragment; record the dominant forest type
-  dom <- x |> mutate(a = as.numeric(st_area(geometry))) |> st_drop_geometry() |>
-    group_by(span_id, arealdekkeniva2, skogbonitet) |> summarise(a = sum(a), .groups = "drop") |>
-    group_by(span_id) |> slice_max(a, n = 1, with_ties = FALSE) |> ungroup() |>
-    select(span_id, forest_type = arealdekkeniva2, site_index = skogbonitet)
-  u <- x |> group_by(span_id) |> summarise(.groups = "drop") |>
-    st_cast("MULTIPOLYGON") |> st_cast("POLYGON", warn = FALSE) |>
-    left_join(dom, by = "span_id")
-  units[[k]] <- u
+  forest <- st_geometry(forest)
+  forest <- forest[lengths(st_intersects(forest, sp)) > 0]
+  if (length(forest) == 0) next
+  # dissolve SR16 into one forest mask, then overlay with the spans (geometry only)
+  mask <- forest |> st_make_valid() |> st_crop(st_bbox(sp)) |> st_union() |> st_make_valid()
+  x <- suppressWarnings(st_intersection(sp |> select(span_id), mask))
+  # one unit per span and connected piece of forest
+  units[[k]] <- x |> st_collection_extract("POLYGON", warn = FALSE) |>
+    group_by(span_id) |> summarise(.groups = "drop") |>
+    st_cast("MULTIPOLYGON") |> st_cast("POLYGON", warn = FALSE)
   if (k %% 50 == 0) message(sprintf("tile %d / %d (%.1f min)", k, length(tiles),
                                     as.numeric(difftime(Sys.time(), t_start, units = "mins"))))
 }
+
+# line attributes: owner and grid level of the reference (or single) line, and the
+# owners of the parallel lines it covers in a shared corridor
+line_attr <- st_read(path_lines_2711, quiet = TRUE) |> st_drop_geometry() |>
+  transmute(lokalID, eier, eierOrgnr, nettnivaa, nveNettniv,
+            grid_level = unname(grid_levels[as.character(nveNettniv)]), line_name = navn)
+stopifnot(!anyDuplicated(line_attr$lokalID))
+par_owner <- spans |> select(span_id, lokalID, par_ids) |>
+  mutate(ids = strsplit(paste(lokalID, par_ids, sep = ";"), ";")) |>
+  select(span_id, ids) |> unnest(ids) |> filter(ids != "") |>
+  left_join(line_attr |> select(lokalID, eier, nveNettniv), by = c("ids" = "lokalID")) |>
+  group_by(span_id) |>
+  summarise(n_lines = n_distinct(ids),
+            eier_all = paste(sort(unique(na.omit(eier))), collapse = ";"),
+            nveNettniv_all = paste(sort(unique(na.omit(nveNettniv))), collapse = ";"), .groups = "drop")
+
 units <- bind_rows(units) |>
   mutate(area_m2 = as.numeric(st_area(geometry))) |>
   filter(area_m2 >= 1) |>                                  # slivers from the intersection
@@ -916,7 +1040,9 @@ units <- bind_rows(units) |>
   mutate(polygon_id = sprintf("U%07d", row_number())) |>
   left_join(spans |> select(span_id, corridor_id, lokalID, kV, kv_class, role, applied_half_m,
                             mast_from_id, mast_from_x, mast_from_y, mast_to_id, mast_to_x, mast_to_y,
-                            span_resolved), by = "span_id")
+                            span_resolved), by = "span_id") |>
+  left_join(line_attr, by = "lokalID") |>
+  left_join(par_owner, by = "span_id")
 ```
 
 </details>
@@ -941,20 +1067,25 @@ stopifnot(identical(unname(names(r)), unname(band_names)), crs(r, describe = TRU
 names(r) <- names(band_names)
 cell_m2 <- prod(res(r))
 
-u_r <- st_transform(units, crs(r))   # ETRS89 -> WGS 84: null transformation, coordinates unchanged
-stats <- exact_extract(r, u_r, fun = c("median", "quantile", "count"), quantiles = 0.75,
-                       progress = FALSE)
-names(stats) <- names(stats) |>
-  str_replace("^median\\.(.*)$", "\\1_median") |>
-  str_replace("^q75\\.(.*)$", "\\1_p75") |>
-  str_replace("^count\\.(.*)$", "\\1_count")
-units <- bind_cols(units, stats) |>
-  mutate(raster_coverage = pmin(1, control_count * cell_m2 / area_m2),   # share of the unit with raster values
-         cells_covered = round(control_count, 2),
-         should_manage = NA)                                           # no decision rule supplied yet
-units <- units |>
-  mutate(across(ends_with("_median") | ends_with("_p75"), \(x) ifelse(control_count > 0, x, NA))) |>
-  select(-ends_with("_count"))
+# coverage-weighted median and 75th percentile of each band for a set of units
+summarise_raster <- function(u) {
+  u_r <- st_transform(u, crs(r))   # ETRS89 -> WGS 84: null transformation, coordinates unchanged
+  stats <- exact_extract(r, u_r, fun = c("median", "quantile", "count"), quantiles = 0.75,
+                         progress = FALSE)
+  names(stats) <- names(stats) |>
+    str_replace("^median\\.(.*)$", "\\1_median") |>
+    str_replace("^q75\\.(.*)$", "\\1_p75") |>
+    str_replace("^count\\.(.*)$", "\\1_count")
+  u |>
+    select(-any_of(c(names(stats), "raster_coverage", "cells_covered"))) |>
+    bind_cols(stats) |>
+    mutate(raster_coverage = pmin(1, control_count * cell_m2 / area_m2),   # share of the unit with raster values
+           cells_covered = round(control_count, 2),
+           across(ends_with("_median") | ends_with("_p75"), \(x) ifelse(control_count > 0, x, NA))) |>
+    select(-ends_with("_count"))
+}
+units <- summarise_raster(units)
+units_pre_ids <- units$polygon_id
 ```
 
 </details>
@@ -973,7 +1104,7 @@ Table 6: Delivered files.
 
 | File | Content |
 |:---|:---|
-| PolliNVE_management_units.gpkg | Layer `management_units`: one polygon per management unit (span × forest fragment), with mast IDs and positions and raster statistics. Layer `span_footprints`: the spans before intersection with forest. |
+| PolliNVE_management_units.gpkg | Layer `management_units`: one polygon per management unit (span × connected piece of forest), with line owner and grid level, mast IDs and positions, and raster statistics. Layer `span_footprints`: the spans before intersection with forest. |
 | PolliNVE_management_effects_masked.tif | The five bands of *Predicted management effects*, 50 m cells, kept only where a cell touches a management unit. |
 | PolliNVE_corridor_line_lookup.csv | Every NVE line segment: corridor ID, role (single, reference or covered) and applied clearing width. |
 | PolliNVE_clearing_width_lookup.csv | Clearing width for each voltage (section 2.4). |
@@ -997,14 +1128,17 @@ Table 7: Fields in the `management_units` layer.
 | lokalID, kV, kv_class | NVE ID and voltage of the reference (or single) line |
 | role | single, or reference line of a shared corridor |
 | applied_width_m | Clearing width applied (highest voltage where parallel lines differ) |
-| forest_type, site_index | Dominant forest type (`arealdekkeniva2`) and site index (`skogbonitet`) |
+| eier, eierOrgnr, line_name | Owner, owner organisation number and name of the reference (or single) line (Kraftlinje) |
+| nettnivaa, nveNettniv, grid_level | Grid level of the line as given by NVE (`nettnivaa` is often empty; `nveNettniv` is the code, `grid_level` its label) |
+| n_lines, eier_all, nveNettniv_all | Number of lines in the span (more than 1 in shared corridors), and all their owners and grid-level codes |
 | mast_from_id, mast_to_id | NVE `lokalID` of the masts at each end of the span (empty if no mast) |
 | mast_from_x/y, mast_to_x/y | Original mast positions (EPSG:25833) |
 | span_resolved | TRUE if the span has a mast at both ends |
 | area_m2 | Area of the unit |
 | raster_coverage | Share of the unit covered by raster cells with values |
 | <band>\_median, <band>\_p75 | Coverage-weighted median and 75th percentile for each band: control, cut, cut_remove, d_cutremove_vs_cut, d_cutremove_vs_control |
-| should_manage | Empty: no decision rule has been agreed |
+| priority | Management priority from `d_cutremove_vs_cut_median`: Low (\< 0), Medium (0 to \< 1), High (≥ 1) or No raster value (provisional thresholds) |
+| n_parts | Number of parts: more than 1 where a small fragment was merged into the unit |
 
 </div>
 
@@ -1021,28 +1155,33 @@ Table 8: Key figures of the management-unit workflow.
 
 <div class="cell-output-display">
 
-|                                       |    Value |
-|:--------------------------------------|---------:|
-| Line pieces (vertex to vertex)        |  238,404 |
-| Parallel piece pairs                  |   17,935 |
-| Shared-corridor groups                |    2,587 |
-| Line length in shared corridors (km)  |  3,712.3 |
-| Line length, total (km)               | 25,122.1 |
-| Centreline shift, median (m)          |      2.2 |
-| Centreline shift, 95th percentile (m) |     15.4 |
-| Masts within 1 km of the AOI          |  234,554 |
-| Masts used as span ends               |  146,051 |
-| Spans                                 |  176,892 |
-| Spans with a mast at both ends        |  165,972 |
-| Spans dropped (outside the AOI)       |    5,993 |
-| Corridor footprint (daa)              |  407,502 |
-| Spans with forest                     |  132,510 |
-| Management units                      |  222,708 |
-| Management unit area (daa)            |  235,741 |
-| Forest share of footprint (%)         |     57.9 |
-| Units with no raster values           |   10,075 |
-| Invalid geometries                    |        0 |
-| Overlapping unit pairs                |       84 |
+|  | Value |
+|:---|---:|
+| Line pieces (vertex to vertex) | 238,404 |
+| Parallel piece pairs | 71,176 |
+| Shared-corridor groups | 6,717 |
+| Line length in shared corridors (km) | 8,178.8 |
+| Line length, total (km) | 25,122.1 |
+| Centreline shift, median (m) | 1.5 |
+| Centreline shift, 95th percentile (m) | 15.1 |
+| Masts within 1 km of the AOI | 234,554 |
+| Masts used as span ends | 142,766 |
+| Spans | 152,637 |
+| Spans with a mast at both ends | 141,569 |
+| Spans dropped (outside the AOI) | 882 |
+| Corridor footprint (daa) | 407,502 |
+| Spans with forest | 116,858 |
+| Small fragments dropped (\< 100 m2, value \< 1 or missing) | 31,344 |
+| Small fragments merged into the nearest unit (\< 100 m2, value \>= 1) | 1,071 |
+| Management units | 131,989 |
+| Units of high priority | 6,533 |
+| Units of medium priority | 46,853 |
+| Units of low priority | 74,369 |
+| Management unit area (daa) | 234,713 |
+| Forest share of footprint (%) | 57.9 |
+| Units with no raster values | 4,234 |
+| Invalid geometries | 0 |
+| Overlapping unit pairs | 32 |
 
 </div>
 
@@ -1058,11 +1197,11 @@ with dead wood removed) and gain.
 
 | Voltage class | Units | Spans | Area (daa) | Spans with masts at both ends (%) | Control | Cut and remove | Gain |
 |:---|---:|---:|---:|---:|---:|---:|---:|
-| 10–22 kV | 138,798 | 102,515 | 87,990 | 93.6 | 3.85 | 5.77 | 2.17 |
-| 132–300 kV | 30,630 | 7,451 | 74,343 | 69.2 | 3.56 | 5.90 | 2.44 |
-| 24–73 kV | 47,576 | 19,429 | 36,124 | 73.9 | 4.69 | 7.00 | 2.53 |
-| 420 kV | 5,612 | 3,078 | 37,236 | 98.4 | 3.53 | 4.09 | 0.48 |
-| \< 10 kV | 92 | 37 | 48 | 8.7 | 6.00 | 6.48 | 0.66 |
+| 10–22 kV | 93,525 | 79,030 | 89,070 | 94.3 | 3.77 | 5.49 | 1.91 |
+| 132–300 kV | 12,446 | 6,287 | 73,645 | 63.0 | 3.16 | 4.60 | 1.28 |
+| 24–73 kV | 21,280 | 15,368 | 36,021 | 75.4 | 4.85 | 7.05 | 2.36 |
+| 420 kV | 4,634 | 2,826 | 35,931 | 98.6 | 3.33 | 3.79 | 0.36 |
+| \< 10 kV | 104 | 85 | 46 | 2.9 | 5.88 | 6.19 | 0.46 |
 
 </div>
 
@@ -1076,14 +1215,99 @@ Table 10: Items listed for review in `PolliNVE_review.csv`.
 
 | Issue                                            |      N |
 |:-------------------------------------------------|-------:|
-| ambiguous mast match                             | 25,551 |
-| raster covers less than half of the unit         | 13,271 |
-| span end without mast                            | 10,920 |
+| ambiguous mast match                             | 20,214 |
+| span end without mast                            | 11,068 |
+| raster covers less than half of the unit         |  6,455 |
+| line drawn on top of another line (\< 1 m apart) |  5,628 |
 | duplicate mast (another mast within 1 m)         |  3,683 |
-| line drawn on top of another line (\< 1 m apart) |  2,924 |
-| mast owner differs from line owner               |  2,679 |
-| parallel lines with different widths             |  2,060 |
+| parallel lines with different widths             |  3,486 |
+| mast owner differs from line owner               |    659 |
 | missing voltage                                  |      1 |
+
+</div>
+
+</div>
+
+### 4.1 Management priority (provisional)
+
+The priority of each unit is set by `d_cutremove_vs_cut_median`: the
+median predicted gain in bee species richness from cutting *and*
+removing the woody debris, compared with the standard clearing where the
+cut material is left on the ground (section 2.3). Below 0 is **low**
+priority (removal is not predicted to help), 0 to below 1 is **medium**,
+and 1 or more is **high** (at least one more species predicted). Units
+smaller than 100 m² were first dropped (value below 1 or missing) or
+merged into the nearest unit of the same span (value 1 or more).
+
+<div id="fig-priority-hist">
+
+![](img/fig-priority-hist-1.png)
+
+Figure 9: Distribution of `d_cutremove_vs_cut_median` over the
+management units, weighted by unit area (bins of 0.1). The dashed lines
+mark the priority thresholds at 0 and 1. Units with no raster value are
+not shown.
+
+</div>
+
+<div id="fig-priority-totals">
+
+![](img/fig-priority-totals-1.png)
+
+Figure 10: Number of management units and their area by priority class.
+
+</div>
+
+<div id="fig-priority-groups">
+
+![](img/fig-priority-groups-1.png)
+
+Figure 11: Share of management-unit area in each priority class, by
+voltage class and by grid level.
+
+</div>
+
+<div id="fig-priority-owner">
+
+![](img/fig-priority-owner-1.png)
+
+Figure 12: Share of management-unit area in each priority class for the
+12 owners with the most unit area (owner of the reference or single
+line; the rest are grouped as Other). The total unit area is given on
+the right.
+
+</div>
+
+<div id="fig-priority-map">
+
+![](img/fig-priority-map-1.png)
+
+Figure 13: Management units by priority class (one point per unit; high
+priority drawn on top). Data: NVE Kraftnett, SR16 (NIBIO), predicted
+management effects.
+
+</div>
+
+<a href="#tbl-priority-sens" class="quarto-xref">Table 11</a> shows how
+the classes change with other thresholds. A threshold applied to the
+75th percentile (`d_cutremove_vs_cut_p75`) instead of the median picks
+out units where at least a quarter of the unit is predicted to gain.
+
+<div id="tbl-priority-sens">
+
+Table 11: Share of management-unit area (%) in each priority class for
+alternative thresholds. Units with no raster value (1.7 % of the area)
+are left out of the shares.
+
+<div class="cell-output-display">
+
+| Rule                               |  Low | Medium | High |
+|:-----------------------------------|-----:|-------:|-----:|
+| Median: \< 0 / 0–1 / ≥ 1 (current) | 68.1 |   26.6 |  5.3 |
+| Median: \< 0 / 0–0.5 / ≥ 0.5       | 68.1 |   14.9 | 17.1 |
+| Median: \< -0.5 / -0.5–0.5 / ≥ 0.5 | 52.2 |   30.8 | 17.1 |
+| Median: \< 0.5 / 0.5–1 / ≥ 1       | 82.9 |   11.7 |  5.3 |
+| 75th percentile: \< 0 / 0–1 / ≥ 1  | 63.9 |   28.2 |  7.9 |
 
 </div>
 
@@ -1091,9 +1315,64 @@ Table 10: Items listed for review in `PolliNVE_review.csv`.
 
 ## 5. Technical interventions
 
-<!--# Description of the technical interventions for each of the 5 categories of tiltak. -->
+Clearing forest for powerlines has environmental costs. The clearings
+fragment the forest, create long forest edges, expose the remaining
+trees to wind, and break the connections between the root systems and
+fungal networks of the trees on either side. Once a line is built, its
+clearing has to be kept free of tall trees for the safety of the line,
+so the operators clear it at regular intervals. This project looks at
+that maintenance: how the existing clearings can be managed so that they
+give more to wild bees, a group that is declining both globally and in
+Norway (IPBES 2016; Norwegian Red List, Artsdatabanken 2021). The field
+experiment behind the bee predictions (Sydenham et
+al. [2016](https://doi.org/10.1002/ece3.1963),
+[2020](https://www.sciencedirect.com/science/article/pii/S0169204619301185))
+compared three ways of treating a clearing:
 
-*To be written.*
+| Treatment | What is done | Role in this project |
+|:---|:---|:---|
+| **Uncut** | Nothing. The trees and shrubs keep growing. | Reference only. Not an option under a powerline, because the clearing has to be maintained. |
+| **Cut** | The trees and shrubs are cut and the cut wood (the biomass) is left lying where it falls. | The standard clearing done today. The baseline that the intervention is compared with. |
+| **Cut and remove** | The trees and shrubs are cut as usual, and the cut wood is then removed from the clearing. | **The intervention.** This is the extra step that NVE and the grid owners can add to the clearing they already do. |
+
+**Why removing the cut wood can help bees.** When the cut wood is left
+in the clearing, it forms a thick layer of branches and stems that
+shades and covers the ground. Most wild bees in Norway nest in bare or
+sparsely vegetated soil, and all of them depend on flowers. The debris
+covers nest sites and the flowering field layer, and the stems are too
+thin to be used by bees that nest in cavities in dead wood. Removing the
+cut wood opens up the ground for flowering plants and for ground-nesting
+bees, and in the experiment *cut and remove* gave the most bee species
+(Sydenham et al. 2016, 2020).
+
+**Why it does not help everywhere.** The experiment (Sydenham et
+al. 2016, 2020) showed that removing the cut wood gave the most bee
+species where the clearing is dominated by flowering herbs, on
+productive soils at low elevation. Where the field layer is dominated by
+dwarf shrubs such as heather and bilberry (poor soils, higher
+elevation), removing the wood gave little or no gain. Because these
+conditions can be predicted from maps, Sydenham et al. (2020) predicted
+the effect of each treatment for every 50 m cell in the region (section
+2.3).
+
+**What this project identifies.** The question here is not whether
+forest should be cleared, nor whether an existing clearing should be
+maintained, since it will be cut anyway. The question is: *where does
+removing the cut wood give an additional benefit for wild bees, compared
+with leaving it on the ground?* The answer for each management unit is
+the predicted difference *cut and remove* minus *cut*
+(`d_cutremove_vs_cut_median`, from the `CutRemoveVsCut` band). This
+difference sets the priority (section 4.1):
+
+- **High priority**: removing the cut wood is predicted to give at least
+  one extra bee species.
+- **Medium priority**: a small predicted gain (0 to 1 species).
+- **Low priority**: no gain predicted. Leaving the cut wood on the
+  ground, as today, gives the same or a better result for bees.
+
+The difference *cut and remove* minus *uncut* (`CutRemoveVsUnCut`) is
+also in the raster but is not used for the priority, because leaving a
+clearing uncut is not an option.
 
 ## 6. How to interpret the maps
 
@@ -1165,9 +1444,18 @@ Table 10: Items listed for review in `PolliNVE_review.csv`.
   is kept.
 - Where corridors cross, the overlap is split by distance to each line,
   not by voltage.
-- Forest is AR5-based cover (`skog`). Tree-covered mire (`myrTresatt`)
-  is not included, and the forest map may lag behind recent clearing or
-  regrowth.
+- Forest is the SR16 extent. SR16 is based on laser or image data of a
+  given year, so it may lag behind recent clearing or regrowth. No
+  forest attributes (tree species, height, site index) are included in
+  the units.
 - Many units are narrower than one 50 m raster cell, so their statistics
   are mostly based on cells that also cover the surrounding land.
-- `should_manage` is empty: a decision rule is needed.
+- The priority thresholds (0 and 1 for `d_cutremove_vs_cut_median`) are
+  provisional. The value is a median over 50 m cells, many of which
+  extend beyond the corridor.
+- Units under 100 m² were dropped when their value was below 1 or
+  missing. Where the value was 1 or more, they were merged into the
+  nearest unit of the same span (or, for very short spans with no larger
+  unit, into a touching unit of a neighbouring span on the same line
+  where possible), whose value was then recalculated, so the fragment’s
+  own high value may be diluted.

@@ -112,12 +112,18 @@ This page is generated from [`PolliNVE.qmd`](PolliNVE.qmd). Do not edit `README.
 | **Principal investigator (NINA)** | Markus A.K. Sydenham |
 | **Contractor** | NVE (Randi Osen) |
 | **Analysis by** | Megan Nowell (NINA) |
+| **Bee prediction models** | Sydenham, Moe & Eldegard (2020), *Landscape and Urban Planning* 193, 103673 ([peer-reviewed paper](https://www.sciencedirect.com/science/article/pii/S0169204619301185)) |
+| **Interactive map** | <https://ninanor.github.io/PolliNVE/> |
 
 ## 1. Introduction
 
 <!--# Written by Megan Nowell -->
 
-*To be written.*
+Wild bees are important pollinators of wild plants and crops, and many species are in decline, both globally and in Norway. In the 2015 Norwegian Red List, 30 % of the 208 bee species assessed were red-listed. The main threats are the loss and fragmentation of flower-rich habitat, pesticides, harmful alien species and climate change.
+
+Norway's *National pollinator strategy* ([Norwegian Ministries 2018](https://www.regjeringen.no/contentassets/3e16b8410e704d54af40bcb3e687fb4e/national-pollinator-strategy.pdf)) aims to secure viable populations of wild bees and other pollinating insects. It lists land beneath power lines among the areas that are important for pollinators, and asks the energy sector to prioritise consideration for pollinators in how it manages its land. The land under power lines has to be cleared regularly to keep it from becoming overgrown, and the strategy notes that it can be good habitat for pollinators if it is managed in a way that favours flowering plants. It points to field experiments in eastern Norway in which clearings where the branches and trees were cut *and removed* had the most bee species (Sydenham et al. 2016, 2020).
+
+This project builds on that work. It combines the prediction maps of [Sydenham et al. (2020)](https://www.sciencedirect.com/science/article/pii/S0169204619301185) with NVE's map of the power grid to show where, within the existing powerline clearings in forest in south-eastern Norway, removing the cut wood would give the largest additional benefit for wild bees. The management treatments are described in section 5.
 
 ## 2. Data sources
 
@@ -170,17 +176,33 @@ The study area (AOI) is a `r fmt(aoi_km2)` km² polygon covering south-eastern N
 mgmt <- rast(path_mgmt_tif)
 ```
 
-`Predicted management effects.tif` is a raster with `r nlyr(mgmt)` bands. The cells are `r res(mgmt)[1]` m and the CRS is `r crs(mgmt, describe = TRUE)$name` (EPSG:`r crs(mgmt, describe = TRUE)$code`). That is a different CRS from the powerline data, so the raster has to be reprojected before the two are combined.
+`Predicted management effects.tif` is a raster with `r nlyr(mgmt)` bands. The cells are `r res(mgmt)[1]` m and the CRS is `r crs(mgmt, describe = TRUE)$name` (EPSG:`r crs(mgmt, describe = TRUE)$code`). WGS 84 and ETRS89 differ by less than 1 m in the study area, so the raster is used on its own grid and only relabelled to EPSG:25833 (section 3.4, step 8).
+
+The raster comes from Sydenham, Moe & Eldegard ([2020](https://www.sciencedirect.com/science/article/pii/S0169204619301185)), *When context matters: Spatial prediction models of environmental conditions can identify target areas for wild bee habitat management interventions* (Landscape and Urban Planning 193, 103673). It predicts the number of wild bee species in powerline clearings in south-eastern Norway under three management regimes, which were tested in a field experiment in 19 clearings (plots 30 m long across the full width of the clearing, with bees caught in window traps in 2013):
+
+- **Uncut** (control): the trees and shrubs are left standing.
+- **Cut**: the standard maintenance clearing, with the cut wood left on the ground.
+- **Cut and remove**: the clearing is cut and the cut wood is removed.
+
+Section 5 describes the three treatments and how this project uses them.
+
+Removing the debris gave the largest increase in bee species richness (Sydenham et al. [2016](https://doi.org/10.1002/ece3.1963), 2020), but only where the vegetation is dominated by forbs, on productive soils at low elevation. Where the vegetation is dominated by dwarf shrubs (poor soils, higher elevation), the gain was small or absent. The plant community (the first axis of an NMDS ordination, from dwarf-shrub to forb dominated) was predicted for every 50 m cell from elevation, terrain ruggedness, site productivity (AR50), climate, tree cover and wetlands in the surroundings, and the width of the clearing. Combined with the experiment, this gives the predicted bee species richness under each regime, and the difference between them, for every cell (@tbl-mgmt). The difference *cut and remove* minus *cut* (`CutRemoveVsCut`) is the expected gain from removing the debris after the normal clearing, and is used here to set the management priority (section 4.1). The predictions apply to powerline clearings in forest in this region, and are based on a limited number of experimental sites.
 
 ```{r tbl-mgmt}
-#| tbl-cap: 'Bands in *Predicted management effects.tif*. The descriptions are to be completed.'
+#| tbl-cap: 'Bands in *Predicted management effects.tif* (Sydenham et al. 2020). Values are predicted numbers of wild bee species.'
 #| code-summary: 'Code for table.'
 tibble(
   Band = seq_len(nlyr(mgmt)),
   Name = names(mgmt),
   Min  = round(minmax(mgmt)[1, ], 2),
   Max  = round(minmax(mgmt)[2, ], 2),
-  Description = ""
+  Description = c(
+    "Predicted bee species richness, uncut (control)",
+    "Predicted bee species richness, cut and left on the ground (standard clearing)",
+    "Predicted bee species richness, cut and debris removed",
+    "Difference: cut and remove minus cut (gain from removing the debris); used for the priority",
+    "Difference: cut and remove minus uncut"
+  )
 ) |> kable()
 ```
 
@@ -430,7 +452,7 @@ pixi run management   # code/3_spans.R, 4_forest_units.R, 5_raster_summary.R, 6_
 #| code-fold: true
 ```
 
-**3. Find lines that share a corridor.** Two pieces of different lines run in parallel if their bearings differ by less than 20° and each piece's mid-point lies within the other's reach (the sum of the two half-widths). Pieces linked by parallel pairs, and joined end to end along each line, form a shared corridor.
+**3. Find lines that share a corridor.** Two pieces of different lines run in parallel if their bearings differ by less than 20° and the mid-point of at least one of them lies alongside the other piece (it projects onto it), within the sum of the two half-widths. This also catches lines whose masts are not opposite each other (a short piece lies alongside a long one), and lines digitised on top of each other. Pieces that only continue each other end to end do not overlap and are not paired. Pieces linked by parallel pairs, and joined end to end along each line, form a shared corridor. Without this step, the span seeds of lines in the same clearing alternate, and the corridor is cut into a saw-tooth of small pieces.
 
 ```{r find-parallel}
 #| eval: false
@@ -452,7 +474,7 @@ pixi run management   # code/3_spans.R, 4_forest_units.R, 5_raster_summary.R, 6_
 #| code-fold: true
 ```
 
-**5. Make the spans.** Along each reference line or single line, a span runs from one mast to the next. A span also ends where a line starts or ends, or enters or leaves a shared corridor. Shared corridors get a corridor ID starting with `P`. Single lines between junctions get one starting with `S`.
+**5. Make the spans.** Along each reference line or single line, a span runs from one mast to the next. A span also ends where a line starts or ends, or enters or leaves a shared corridor. Some lines have two vertices a metre or two apart at the same mast, so a mast only starts a new span if it is at least 10 m along the line from the previous break, is not the same mast again, and is at least 10 m before the next forced break (line end or corridor change). Without this, many spans would be only a few metres long. Shared corridors get a corridor ID starting with `P`. Single lines between junctions get one starting with `S`.
 
 ```{r build-spans}
 #| eval: false
@@ -468,7 +490,7 @@ pixi run management   # code/3_spans.R, 4_forest_units.R, 5_raster_summary.R, 6_
 #| code-fold: true
 ```
 
-**7. Intersect with forest.** Forest is taken from *Nasjonalt grunnkart for arealanalyse* (NIBIO, 2025 version), as polygons with `arealdekkeniva1 = skog`. Each connected piece of forest in a span becomes one management unit with its own `polygon_id`. Pieces in the same span share a `span_id`.
+**7. Intersect with forest.** Forest is taken from *Skogressurskart SR16* (NIBIO, vector version 2025, EPSG:25833). Only the geometry is used: the SR16 polygons are dissolved into one forest mask, and no SR16 attributes are carried over. Each span is overlaid with the mask, and each connected piece of forest in a span becomes one management unit with its own `polygon_id`. The units are therefore the corridor in forested areas. Pieces in the same span share a `span_id`. The owner and grid level of the line are added from Kraftlinje. In a shared corridor, the owners of all the parallel lines are listed as well.
 
 ```{r forest-units}
 #| eval: false
@@ -493,7 +515,7 @@ The management-unit files are in `data/derived/management/delivery/`. All use ET
 #| code-summary: 'Code for table.'
 tribble(
   ~File, ~Content,
-  "PolliNVE_management_units.gpkg", "Layer `management_units`: one polygon per management unit (span × forest fragment), with mast IDs and positions and raster statistics. Layer `span_footprints`: the spans before intersection with forest.",
+  "PolliNVE_management_units.gpkg", "Layer `management_units`: one polygon per management unit (span × connected piece of forest), with line owner and grid level, mast IDs and positions, and raster statistics. Layer `span_footprints`: the spans before intersection with forest.",
   "PolliNVE_management_effects_masked.tif", "The five bands of *Predicted management effects*, 50 m cells, kept only where a cell touches a management unit.",
   "PolliNVE_corridor_line_lookup.csv", "Every NVE line segment: corridor ID, role (single, reference or covered) and applied clearing width.",
   "PolliNVE_clearing_width_lookup.csv", "Clearing width for each voltage (section 2.4).",
@@ -512,14 +534,17 @@ tribble(
   "lokalID, kV, kv_class", "NVE ID and voltage of the reference (or single) line",
   "role", "single, or reference line of a shared corridor",
   "applied_width_m", "Clearing width applied (highest voltage where parallel lines differ)",
-  "forest_type, site_index", "Dominant forest type (`arealdekkeniva2`) and site index (`skogbonitet`)",
+  "eier, eierOrgnr, line_name", "Owner, owner organisation number and name of the reference (or single) line (Kraftlinje)",
+  "nettnivaa, nveNettniv, grid_level", "Grid level of the line as given by NVE (`nettnivaa` is often empty; `nveNettniv` is the code, `grid_level` its label)",
+  "n_lines, eier_all, nveNettniv_all", "Number of lines in the span (more than 1 in shared corridors), and all their owners and grid-level codes",
   "mast_from_id, mast_to_id", "NVE `lokalID` of the masts at each end of the span (empty if no mast)",
   "mast_from_x/y, mast_to_x/y", "Original mast positions (EPSG:25833)",
   "span_resolved", "TRUE if the span has a mast at both ends",
   "area_m2", "Area of the unit",
   "raster_coverage", "Share of the unit covered by raster cells with values",
   "<band>_median, <band>_p75", "Coverage-weighted median and 75th percentile for each band: control, cut, cut_remove, d_cutremove_vs_cut, d_cutremove_vs_control",
-  "should_manage", "Empty: no decision rule has been agreed"
+  "priority", "Management priority from `d_cutremove_vs_cut_median`: Low (< 0), Medium (0 to < 1), High (≥ 1) or No raster value (provisional thresholds)",
+  "n_parts", "Number of parts: more than 1 where a small fragment was merged into the unit"
 ) |> kable()
 ```
 
@@ -551,11 +576,162 @@ read_csv(file.path(dir_tables, "management_review_counts.csv"), show_col_types =
   rename(Issue = issue, N = n) |> mutate(N = fmt(N)) |> kable(align = "lr")
 ```
 
+### 4.1 Management priority (provisional)
+
+The priority of each unit is set by `d_cutremove_vs_cut_median`: the median predicted gain in bee species richness from cutting *and* removing the woody debris, compared with the standard clearing where the cut material is left on the ground (section 2.3). Below 0 is **low** priority (removal is not predicted to help), 0 to below 1 is **medium**, and 1 or more is **high** (at least one more species predicted). Units smaller than `r frag_min_m2` m² were first dropped (value below 1 or missing) or merged into the nearest unit of the same span (value 1 or more).
+
+```{r prio-data}
+#| include: false
+prio <- readRDS(file.path(dir_mgmt, "units_priority.rds")) |>
+  mutate(priority = factor(priority, levels = priority_levels),
+         kv_class = factor(str_replace(kv_class, "-", "–"), levels = levels(corridor_classes$kv_class)))
+prio_fill <- scale_fill_manual(values = priority_cols, name = "Priority", drop = FALSE)
+# share of area by priority within each group, as 100 % stacked bars
+plot_share <- function(df, group, title) {
+  df |>
+    group_by({{ group }}, priority) |>
+    summarise(daa = sum(area_m2) / 1000, .groups = "drop") |>
+    group_by({{ group }}) |> mutate(share = daa / sum(daa), total = sum(daa)) |> ungroup() |>
+    ggplot(aes(share, {{ group }}, fill = fct_rev(priority))) +
+    geom_col(width = 0.7, colour = "white", linewidth = 0.4) +
+    scale_x_continuous(labels = label_percent(), expand = expansion(mult = c(0, 0.02))) +
+    scale_fill_manual(values = priority_cols, name = "Priority", breaks = priority_levels) +
+    labs(x = "Share of unit area", y = NULL, title = title) +
+    theme(panel.grid.major.y = element_blank())
+}
+```
+
+```{r fig-priority-hist}
+#| fig-cap: 'Distribution of `d_cutremove_vs_cut_median` over the management units, weighted by unit area (bins of 0.1). The dashed lines mark the priority thresholds at 0 and 1. Units with no raster value are not shown.'
+#| fig-width: 10
+#| fig-height: 4.5
+#| code-summary: 'Code for figure.'
+prio |>
+  filter(!is.na(d_cutremove_vs_cut_median)) |>
+  ggplot(aes(d_cutremove_vs_cut_median, weight = area_m2 / 1000, fill = priority)) +
+  geom_histogram(binwidth = 0.1, boundary = 0, closed = "left", colour = "white", linewidth = 0.2) +
+  geom_vline(xintercept = priority_breaks, linetype = "dashed", colour = col_ink2, linewidth = 0.4) +
+  scale_fill_manual(values = priority_cols, name = "Priority", breaks = priority_levels[1:3]) +
+  scale_x_continuous(breaks = seq(-4, 5, 1)) +
+  scale_y_continuous(labels = lab_num, expand = expansion(mult = c(0, 0.05))) +
+  labs(x = "Predicted gain in species richness, cut and remove vs. cut only (median per unit)",
+       y = "Unit area (daa)")
+```
+
+```{r fig-priority-totals}
+#| fig-cap: 'Number of management units and their area by priority class.'
+#| fig-width: 10
+#| fig-height: 3
+#| code-summary: 'Code for figure.'
+prio |>
+  group_by(priority) |>
+  summarise(`Number of units` = n(), `Area (daa)` = sum(area_m2) / 1000, .groups = "drop") |>
+  pivot_longer(-priority, names_to = "measure") |>
+  group_by(measure) |> mutate(pct = value / sum(value)) |> ungroup() |>
+  mutate(measure = factor(measure, levels = c("Number of units", "Area (daa)"))) |>
+  ggplot(aes(value, fct_rev(priority), fill = priority)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = sprintf("%s (%s)", lab_num(round(value)), label_percent(accuracy = 1)(pct))),
+            hjust = -0.08, size = 3, colour = col_ink2) +
+  facet_wrap(~measure, scales = "free_x") +
+  prio_fill +
+  scale_x_continuous(labels = lab_num, expand = expansion(mult = c(0, 0.3)), breaks = breaks_extended(4)) +
+  labs(x = NULL, y = NULL) +
+  theme(panel.grid.major.y = element_blank(), legend.position = "none", panel.spacing.x = unit(2, "lines"),
+        plot.margin = margin(5, 25, 5, 5))
+```
+
+```{r fig-priority-groups}
+#| fig-cap: 'Share of management-unit area in each priority class, by voltage class and by grid level.'
+#| fig-width: 10
+#| fig-height: 4.5
+#| code-summary: 'Code for figure.'
+prio_g <- prio |> mutate(kv_class = fct_rev(kv_class),
+                         grid_level = fct_rev(fct_infreq(grid_level, w = area_m2)))
+(plot_share(prio_g, kv_class, "Voltage class") | plot_share(prio_g, grid_level, "Grid level")) +
+  plot_layout(guides = "collect") & theme(legend.position = "bottom")
+```
+
+```{r fig-priority-owner}
+#| fig-cap: 'Share of management-unit area in each priority class for the 12 owners with the most unit area (owner of the reference or single line; the rest are grouped as Other). The total unit area is given on the right.'
+#| fig-width: 10
+#| fig-height: 5
+#| code-summary: 'Code for figure.'
+top_owners <- prio |> count(eier, wt = area_m2, sort = TRUE) |> slice_head(n = 12) |> pull(eier)
+prio_owner <- prio |>
+  mutate(owner = ifelse(eier %in% top_owners, tidy_owner(eier),
+                        sprintf("Other (%d owners)", n_distinct(eier[!eier %in% top_owners]))),
+         owner = fct_rev(fct_relevel(fct_infreq(owner, w = area_m2), \(l) l[!str_starts(l, "Other")])))
+owner_tot <- prio_owner |> group_by(owner) |> summarise(daa = sum(area_m2) / 1000)
+plot_share(prio_owner, owner, NULL) +
+  geom_text(data = owner_tot, aes(x = 1.01, y = owner, label = paste(lab_num(round(daa)), "daa")),
+            inherit.aes = FALSE, hjust = 0, size = 3, colour = col_ink2) +
+  coord_cartesian(xlim = c(0, 1), clip = "off") +
+  theme(plot.margin = margin(5, 70, 5, 5))
+```
+
+```{r fig-priority-map}
+#| fig-cap: 'Management units by priority class (one point per unit; high priority drawn on top). Data: NVE Kraftnett, SR16 (NIBIO), predicted management effects.'
+#| fig-width: 8
+#| fig-height: 9
+#| code-summary: 'Code for figure.'
+aoi_25833 <- st_transform(aoi, crs_mgmt)
+prio |>
+  arrange(match(priority, c("No raster value", "Low", "Medium", "High"))) |>
+  ggplot() +
+  geom_sf(data = aoi_25833, fill = NA, colour = col_ink2, linewidth = 0.4) +
+  geom_point(aes(x, y, colour = priority), size = 0.3, stroke = 0) +
+  scale_colour_manual(values = priority_cols, name = "Priority",
+                      guide = guide_legend(override.aes = list(size = 3))) +
+  coord_sf(crs = st_crs(crs_mgmt), datum = st_crs(crs_mgmt)) +
+  labs(x = NULL, y = NULL) +
+  theme(legend.position = "right", axis.text = element_blank(),
+        panel.grid.major = element_blank(), panel.grid.minor = element_blank())
+```
+
+@tbl-priority-sens shows how the classes change with other thresholds. A threshold applied to the 75th percentile (`d_cutremove_vs_cut_p75`) instead of the median picks out units where at least a quarter of the unit is predicted to gain.
+
+```{r tbl-priority-sens}
+#| tbl-cap: 'Share of management-unit area (%) in each priority class for alternative thresholds. Units with no raster value (1.7 % of the area) are left out of the shares.'
+#| code-summary: 'Code for table.'
+sens <- tribble(
+  ~Rule, ~field, ~lo, ~hi,
+  "Median: < 0 / 0–1 / ≥ 1 (current)", "d_cutremove_vs_cut_median", 0, 1,
+  "Median: < 0 / 0–0.5 / ≥ 0.5", "d_cutremove_vs_cut_median", 0, 0.5,
+  "Median: < -0.5 / -0.5–0.5 / ≥ 0.5", "d_cutremove_vs_cut_median", -0.5, 0.5,
+  "Median: < 0.5 / 0.5–1 / ≥ 1", "d_cutremove_vs_cut_median", 0.5, 1,
+  "75th percentile: < 0 / 0–1 / ≥ 1", "d_cutremove_vs_cut_p75", 0, 1
+)
+pmap_dfr(sens, \(Rule, field, lo, hi) {
+  d <- prio |> filter(!is.na(.data[[field]]))
+  p <- priority_class(d[[field]], c(lo, hi))
+  w <- tapply(d$area_m2, p, sum)[priority_levels[1:3]]
+  tibble(Rule = Rule, Low = w[1], Medium = w[2], High = w[3]) |>
+    mutate(across(Low:High, \(x) round(100 * x / sum(c(Low, Medium, High)), 1)))
+}) |> kable(align = "lrrr")
+```
+
 ## 5. Technical interventions
 
-<!--# Description of the technical interventions for each of the 5 categories of tiltak. -->
+Clearing forest for powerlines has environmental costs. The clearings fragment the forest, create long forest edges, expose the remaining trees to wind, and break the connections between the root systems and fungal networks of the trees on either side. Once a line is built, its clearing has to be kept free of tall trees for the safety of the line, so the operators clear it at regular intervals. This project looks at that maintenance: how the existing clearings can be managed so that they give more to wild bees, a group that is declining both globally and in Norway (IPBES 2016; Norwegian Red List, Artsdatabanken 2021). The field experiment behind the bee predictions (Sydenham et al. [2016](https://doi.org/10.1002/ece3.1963), [2020](https://www.sciencedirect.com/science/article/pii/S0169204619301185)) compared three ways of treating a clearing:
 
-*To be written.*
+| Treatment | What is done | Role in this project |
+|:---|:---|:---|
+| **Uncut** | Nothing. The trees and shrubs keep growing. | Reference only. Not an option under a powerline, because the clearing has to be maintained. |
+| **Cut** | The trees and shrubs are cut and the cut wood (the biomass) is left lying where it falls. | The standard clearing done today. The baseline that the intervention is compared with. |
+| **Cut and remove** | The trees and shrubs are cut as usual, and the cut wood is then removed from the clearing. | **The intervention.** This is the extra step that NVE and the grid owners can add to the clearing they already do. |
+
+**Why removing the cut wood can help bees.** When the cut wood is left in the clearing, it forms a thick layer of branches and stems that shades and covers the ground. Most wild bees in Norway nest in bare or sparsely vegetated soil, and all of them depend on flowers. The debris covers nest sites and the flowering field layer, and the stems are too thin to be used by bees that nest in cavities in dead wood. Removing the cut wood opens up the ground for flowering plants and for ground-nesting bees, and in the experiment *cut and remove* gave the most bee species (Sydenham et al. 2016, 2020).
+
+**Why it does not help everywhere.** The experiment (Sydenham et al. 2016, 2020) showed that removing the cut wood gave the most bee species where the clearing is dominated by flowering herbs, on productive soils at low elevation. Where the field layer is dominated by dwarf shrubs such as heather and bilberry (poor soils, higher elevation), removing the wood gave little or no gain. Because these conditions can be predicted from maps, Sydenham et al. (2020) predicted the effect of each treatment for every 50 m cell in the region (section 2.3).
+
+**What this project identifies.** The question here is not whether forest should be cleared, nor whether an existing clearing should be maintained, since it will be cut anyway. The question is: *where does removing the cut wood give an additional benefit for wild bees, compared with leaving it on the ground?* The answer for each management unit is the predicted difference *cut and remove* minus *cut* (`d_cutremove_vs_cut_median`, from the `CutRemoveVsCut` band). This difference sets the priority (section 4.1):
+
+- **High priority**: removing the cut wood is predicted to give at least one extra bee species.
+- **Medium priority**: a small predicted gain (0 to 1 species).
+- **Low priority**: no gain predicted. Leaving the cut wood on the ground, as today, gives the same or a better result for bees.
+
+The difference *cut and remove* minus *uncut* (`CutRemoveVsUnCut`) is also in the raster but is not used for the priority, because leaving a clearing uncut is not an option.
 
 ## 6. How to interpret the maps
 
@@ -599,6 +775,7 @@ read_csv(file.path(dir_tables, "management_review_counts.csv"), show_col_types =
 - The masts have no field that links them to a line, and most have no name. Matching is by distance (5 m) and owner only.
 - The shared centreline is an average of the parallel lines. It is used to order the masts and cut the spans. The footprint itself is the union of each line's clearing, so the combined width of parallel lines is kept.
 - Where corridors cross, the overlap is split by distance to each line, not by voltage.
-- Forest is AR5-based cover (`skog`). Tree-covered mire (`myrTresatt`) is not included, and the forest map may lag behind recent clearing or regrowth.
+- Forest is the SR16 extent. SR16 is based on laser or image data of a given year, so it may lag behind recent clearing or regrowth. No forest attributes (tree species, height, site index) are included in the units.
 - Many units are narrower than one 50 m raster cell, so their statistics are mostly based on cells that also cover the surrounding land.
-- `should_manage` is empty: a decision rule is needed.
+- The priority thresholds (0 and 1 for `d_cutremove_vs_cut_median`) are provisional. The value is a median over 50 m cells, many of which extend beyond the corridor.
+- Units under `r frag_min_m2` m² were dropped when their value was below 1 or missing. Where the value was 1 or more, they were merged into the nearest unit of the same span (or, for very short spans with no larger unit, into a touching unit of a neighbouring span on the same line where possible), whose value was then recalculated, so the fragment's own high value may be diluted.

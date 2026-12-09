@@ -128,8 +128,12 @@ dir_nve_2711    <- here("data", "NVE_27nov2026", "NVEKartdata", "NVEData", "Kraf
 path_lines_2711 <- file.path(dir_nve_2711, "Kraftnett_Kraftlinje.shp")
 path_masts_2711 <- file.path(dir_nve_2711, "Kraftnett_Mast.shp")
 path_width_lookup <- here("data", "clearing_width_lookup.csv")
-path_grunnkart  <- "/data/R/GeoSpatialData/LandUse/Norway_GrunnkartArealanalyse/Original/Basisdata_0000_Norge_25833_GrunnkartArealanalyse_FGDB.gdb"
-dir_mgmt        <- here("data", "derived", "management")
+# Forest: Skogressurskart SR16 (NIBIO), vector version, ETRS89 / UTM 33N
+path_sr16  <- "/data/R/GeoSpatialData/LandCover/Norway_ForestResources_SR16_NIBIO/Original/Skogressurskart SR16/0000_25833_sr16_gdb/0000_25833_sr16_gdb.gdb"
+sr16_layer <- "sr16"
+# only the SR16 geometry is used: all polygons are dissolved into one forest mask
+# a pilot run (PILOT set, see pilot_box) writes to its own folder so it never overwrites the full run
+dir_mgmt        <- here("data", "derived", if (Sys.getenv("PILOT") == "") "management" else "management_pilot")
 dir.create(dir_mgmt, showWarnings = FALSE, recursive = TRUE)
 
 # Optional pilot run on a small box: Sys.setenv(PILOT = "xmin,ymin,xmax,ymax") in EPSG:25833
@@ -149,3 +153,19 @@ pt_seg <- function(px, py, ax, ay, bx, by) {
   list(d = sqrt((px - qx)^2 + (py - qy)^2), qx = qx, qy = qy)
 }
 vkey <- function(x, y) paste(round(x, 1), round(y, 1))   # vertex key (0.1 m)
+
+# ---- management priority ---------------------------------------------------------
+# Priority from d_cutremove_vs_cut_median: the predicted gain in bee species richness
+# of cutting AND removing the cut material, compared with cutting only.
+priority_breaks <- c(0, 1)                    # < 0 low, 0 to < 1 medium, >= 1 high
+priority_levels <- c("Low", "Medium", "High", "No raster value")
+priority_class <- function(x, breaks = priority_breaks) {
+  p <- cut(x, c(-Inf, breaks, Inf), right = FALSE, labels = priority_levels[1:3])
+  factor(ifelse(is.na(x), priority_levels[4], as.character(p)), levels = priority_levels)
+}
+# ordinal blue ramp (light = low priority), grey = no value
+priority_cols <- setNames(c("#84b9f3", "#257de0", "#0f4a96", "#bdbcb8"), priority_levels)
+# small fragments (code/5_raster_summary.R): units under frag_min_m2 are dropped if the
+# priority value is below frag_merge_value or missing, otherwise merged into the span's nearest unit
+frag_min_m2      <- 100
+frag_merge_value <- 1

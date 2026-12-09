@@ -1,9 +1,9 @@
 issue,n
-ambiguous mast match,25551
-raster covers less than half of the unit,13271
-span end without mast,10920
+ambiguous mast match,20214
+span end without mast,11068
+raster covers less than half of the unit,6455
+line drawn on top of another line (< 1 m apart),5628
 duplicate mast (another mast within 1 m),3683
-line drawn on top of another line (< 1 m apart),2924
-mast owner differs from line owner,2679
-parallel lines with different widths,2060
+parallel lines with different widths,3486
+mast owner differs from line owner,659
 missing voltage,1

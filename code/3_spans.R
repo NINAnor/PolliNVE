@@ -18,6 +18,7 @@ suppressPackageStartupMessages({ library(igraph) })
 t_start <- Sys.time()
 mast_tol  <- 5     # m, a vertex is on a mast if the mast is this close
 angle_tol <- 20    # degrees, maximum bearing difference for parallel pieces
+min_span_m <- 10   # m, a mast closer than this to the previous break does not start a new span
 tile_size <- 10000 # m, tiles for the Voronoi partition
 
 ## ---- read-inputs ----
@@ -106,16 +107,29 @@ rm(bb)
 pairs <- tibble(i = rep(seq_along(cand), lengths(cand)), j = unlist(cand)) |> filter(i < j)
 rm(cand)
 P <- pieces
+# two pieces of different lines are parallel if their bearings differ by less than angle_tol
+# and the midpoint of at least one of them lies alongside the other (its projection falls
+# inside the other piece) within the two half-widths. Pieces that only continue each other
+# end to end do not overlap and are not paired; pieces with offset masts are, because the
+# shorter piece lies alongside the longer one.
+along <- function(px, py, ax, ay, bx, by) {        # position of the projection on a -> b (0-1)
+  dx <- bx - ax; dy <- by - ay
+  ((px - ax) * dx + (py - ay) * dy) / pmax(dx^2 + dy^2, 1e-9)
+}
 pairs <- pairs |>
   filter(P$seg[i] != P$seg[j]) |>
-  filter(!(P$k0[i] %in% c(P$k0[j], P$k1[j]) | P$k1[i] %in% c(P$k0[j], P$k1[j]))) |>  # touching
   mutate(dang = abs(P$bearing[i] - P$bearing[j]), dang = pmin(dang, 180 - dang)) |>
   filter(dang < angle_tol) |>
   mutate(D = P$half_width_m[i] + P$half_width_m[j],
          d_ij = pt_seg(P$mx[i], P$my[i], P$x0[j], P$y0[j], P$x1[j], P$y1[j])$d,
-         d_ji = pt_seg(P$mx[j], P$my[j], P$x0[i], P$y0[i], P$x1[i], P$y1[i])$d) |>
-  filter(d_ij <= D, d_ji <= D) |>
-  mutate(sep = (d_ij + d_ji) / 2)
+         d_ji = pt_seg(P$mx[j], P$my[j], P$x0[i], P$y0[i], P$x1[i], P$y1[i])$d,
+         t_ij = along(P$mx[i], P$my[i], P$x0[j], P$y0[j], P$x1[j], P$y1[j]),
+         t_ji = along(P$mx[j], P$my[j], P$x0[i], P$y0[i], P$x1[i], P$y1[i]),
+         ok_ij = t_ij > 0 & t_ij < 1 & d_ij <= D,
+         ok_ji = t_ji > 0 & t_ji < 1 & d_ji <= D) |>
+  filter(ok_ij | ok_ji) |>
+  mutate(sep = pmin(ifelse(ok_ij, d_ij, Inf), ifelse(ok_ji, d_ji, Inf))) |>
+  select(-t_ij, -t_ji, -ok_ij, -ok_ji)
 
 # pieces with a parallel partner, joined end to end at simple (degree-2) vertices, form
 # chains (one per line); chains linked by parallel pairs form a shared-corridor group
@@ -191,14 +205,38 @@ pieces <- pieces |>
          mixed_width = !is.na(par_half) & par_half != half_width_m)
 
 ## ---- build-spans ----
+# A span breaks where a line starts, has a gap, or enters or leaves a shared corridor
+# (forced breaks), and at masts. Some lines have two vertices a metre or two apart at the
+# same mast, which would make spans of a few metres; a mast vertex therefore only starts a
+# new span if it is at least min_span_m along the line from the previous break, is not the
+# same mast as the previous break, and is at least min_span_m before the next forced break.
+mast_breaks <- function(d0, len, forced, cand, mast) {
+  n <- length(d0); brk <- forced
+  d_end <- d0 + len
+  # start of the next forced break (or the end of the run) for every piece
+  nxt <- rev(cummin(rev(ifelse(c(forced[-1], TRUE), c(d0[-1], d_end[n]), Inf))))
+  last_d <- d0[1]; last_m <- NA_character_
+  for (k in seq_len(n)) {
+    if (forced[k]) { last_d <- d0[k]; last_m <- mast[k]; next }
+    if (cand[k] && d0[k] - last_d >= min_span_m && nxt[k] - d0[k] >= min_span_m &&
+        !identical(mast[k], last_m)) {
+      brk[k] <- TRUE; last_d <- d0[k]; last_m <- mast[k]
+    }
+  }
+  brk
+}
 seeds <- pieces |>
   filter(role != "covered") |>
   arrange(seg, vi) |>
   group_by(seg) |>
-  mutate(brk = row_number() == 1 | vi != lag(vi) + 1 |
-           verts$on_mast[match(k0, verts$key)] |
-           coalesce(group != lag(group), !is.na(group) | !is.na(lag(group)))) |>
+  mutate(forced = row_number() == 1 | vi != lag(vi) + 1 |
+           coalesce(group != lag(group), !is.na(group) | !is.na(lag(group))),
+         cand = verts$on_mast[match(k0, verts$key)],
+         mast0 = verts$mast_id[match(k0, verts$key)],
+         d0 = cumsum(len) - len,
+         brk = mast_breaks(d0, len, forced, cand, mast0)) |>
   ungroup() |>
+  select(-forced, -cand, -mast0, -d0) |>
   mutate(span_id = cumsum(brk))
 
 # corridors: shared-corridor groups, and chains of single pieces between junctions

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skjøtsel av kraftgater for villbier · PolliNVE kartinnsyn</title>
+<meta name="description" content="Kraftgater gjennom skog på Sørøstlandet, farget etter hvor mye villbiene ventes å vinne om hogstavfallet fjernes.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><ellipse cx='32' cy='36' rx='20' ry='14' fill='%23f2c14e' stroke='%233d3a35' stroke-width='3'/><path d='M26 23v26M38 23v26' stroke='%233d3a35' stroke-width='5'/><ellipse cx='24' cy='16' rx='9' ry='7' fill='%23ffffff' stroke='%236b665c' stroke-width='2'/><ellipse cx='40' cy='16' rx='9' ry='7' fill='%23ffffff' stroke='%236b665c' stroke-width='2'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js"></script>
+<style>
+  :root {
+    --paper: #fbf7ee; --paper2: #f4ecdb; --ink: #3d3a35; --ink2: #6b665c; --line: #e4dccb;
+    --green: #3f6b52; --sage: #8fb58a; --honey: #e0953a;
+    --low: #e9cf7d; --med: #e0953a; --high: #b4462b; --none: #b9b5ab;
+    --shadow: 0 6px 24px rgba(61, 58, 53, .16), 0 1px 3px rgba(61, 58, 53, .12);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Nunito", system-ui, sans-serif; color: var(--ink); }
+  #map { position: absolute; inset: 0; }
+  .card { background: var(--paper); border-radius: 18px; box-shadow: var(--shadow); border: 1px solid var(--line); }
+  #panel { position: absolute; top: 14px; left: 14px; width: 330px; max-height: calc(100% - 28px); overflow: auto; padding: 16px 18px 14px; z-index: 2; }
+  .brand { display: flex; gap: 12px; align-items: center; }
+  .brand svg { flex: none; }
+  h1 { font-family: "Patrick Hand", cursive; font-weight: 400; font-size: 29px; line-height: 1.1; margin: 0; color: var(--green); }
+  .lede { font-size: 13.5px; line-height: 1.45; color: var(--ink2); margin: 10px 0 4px; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); margin: 16px 0 8px; font-weight: 800; }
+  .toggle { display: flex; align-items: center; gap: 10px; padding: 7px 2px; font-size: 14px; cursor: pointer; user-select: none; }
+  .toggle input { appearance: none; width: 36px; height: 20px; border-radius: 20px; background: #d9d2c2; position: relative; flex: none; cursor: pointer; transition: background .2s; margin: 0; }
+  .toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: white; transition: left .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .toggle input:checked { background: var(--green); }
+  .toggle input:checked::after { left: 18px; }
+  .toggle small { color: var(--ink2); display: block; font-size: 11.5px; }
+  select { width: 100%; margin: 2px 0 4px; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--line); background: white; font: 600 13px "Nunito"; color: var(--ink); }
+  .legend { display: grid; grid-template-columns: 26px 1fr; gap: 6px 8px; align-items: center; font-size: 13px; }
+  .sw { width: 24px; height: 14px; border-radius: 4px; border: 3px solid; background: transparent; }
+  .swf { width: 24px; height: 14px; border-radius: 4px; }
+  .legend .desc { color: var(--ink2); font-size: 11.5px; }
+  #sr16legend { margin-top: 6px; }
+  .credits { font-size: 11.5px; color: var(--ink2); line-height: 1.5; border-top: 1px dashed var(--line); margin-top: 14px; padding-top: 10px; }
+  .credits a { color: var(--green); }
+
+  /* basemap picker: a small round button in the upper right corner */
+  #bm { position: absolute; top: 14px; right: 14px; z-index: 3; }
+  #bm-btn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--paper); box-shadow: var(--shadow); cursor: pointer; display: grid; place-items: center; padding: 0; }
+  #bm-btn:hover, #bm.open #bm-btn { background: white; }
+  #bm-menu { display: none; position: absolute; top: 50px; right: 0; padding: 6px; min-width: 190px; }
+  #bm.open #bm-menu { display: block; }
+  #bm-menu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; padding: 7px 10px; border-radius: 10px; font: 600 13.5px "Nunito"; color: var(--ink); cursor: pointer; text-align: left; }
+  #bm-menu button:hover { background: var(--paper2); }
+  #bm-menu button.on { background: white; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  #bm-menu .dot { width: 18px; height: 18px; border-radius: 6px; flex: none; border: 1px solid rgba(0,0,0,.15); }
+
+  #info { position: absolute; top: 68px; right: 14px; width: 320px; padding: 16px 18px; z-index: 2; display: none; max-height: calc(100% - 82px); overflow: auto; }
+  #info .close { position: absolute; top: 8px; right: 12px; border: 0; background: none; font-size: 22px; color: var(--ink2); cursor: pointer; }
+  #info h3 { margin: 0 24px 6px 0; font-size: 17px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-weight: 800; font-size: 12.5px; color: white; }
+  .bees { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0; }
+  .bees div { background: white; border-radius: 12px; padding: 8px 4px; text-align: center; border: 1px solid var(--line); }
+  .bees b { display: block; font-size: 20px; }
+  .bees span { font-size: 11px; color: var(--ink2); }
+  .gain { font-size: 14px; margin: 4px 0 10px; }
+  table.kv { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.kv td { padding: 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.kv td:first-child { color: var(--ink2); width: 44%; padding-right: 8px; }
+  #hint { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); padding: 8px 16px; font-size: 13px; z-index: 2; white-space: nowrap; }
+  .maplibregl-ctrl-attrib { font-family: "Nunito"; font-size: 11px; }
+  @media (max-width: 760px) {
+    #panel { width: auto; left: 14px; right: 70px; max-height: 46%; }
+    #info { top: auto; bottom: 14px; left: 14px; right: 14px; width: auto; max-height: 45%; }
+    #hint { bottom: auto; top: 50%; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="panel" class="card">
+  <div class="brand">
+    <svg width="46" height="46" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="31" fill="#eef3e6"/>
+      <path d="M8 46c8-6 16-8 24-8s16 2 24 8v10H8z" fill="#a9c99a"/>
+      <ellipse cx="33" cy="31" rx="13" ry="9" fill="#f2c14e" stroke="#3d3a35" stroke-width="2.2"/>
+      <path d="M29 22.5v17M37 22.5v17" stroke="#3d3a35" stroke-width="3.4"/>
+      <ellipse cx="27" cy="19" rx="7" ry="5" fill="#fff" stroke="#6b665c" stroke-width="1.5" opacity=".9"/>
+      <ellipse cx="38" cy="18" rx="7" ry="5" fill="#fff" stroke="#6b665c" stroke-width="1.5" opacity=".9"/>
+      <circle cx="47" cy="31" r="3" fill="#3d3a35"/>
+    </svg>
+    <h1>Skjøtsel av kraftgater for villbier</h1>
+  </div>
+  <p class="lede">Kraftgater gjennom skog på Sørøstlandet. Hvert omriss er en strekning av kraftgata mellom to master, farget etter hvor mange flere arter av villbier som ventes om det hogde virket blir <b>fjernet</b> i stedet for å bli liggende. Klikk på et omriss for å se mer.</p>
+
+  <h2>Kartlag</h2>
+  <label class="toggle"><input type="checkbox" id="t-units" checked><span>Skjøtselsenheter<small>omriss farget etter prioritet</small></span></label>
+  <label class="toggle"><input type="checkbox" id="t-lines" checked><span>Kraftledninger og master<small>vises når du zoomer inn</small></span></label>
+  <label class="toggle"><input type="checkbox" id="t-sr16"><span>Skogkart (SR16)<small>nær kraftgatene, når du zoomer inn</small></span></label>
+  <div id="sr16opts" style="display:none">
+    <select id="sr16var" aria-label="Farg skogkartet etter">
+      <option value="species">Farg etter treslag</option>
+      <option value="site_index">Farg etter bonitet</option>
+      <option value="volume">Farg etter tømmervolum</option>
+      <option value="height_m">Farg etter trehøyde</option>
+      <option value="age">Farg etter bestandsalder</option>
+    </select>
+    <div id="sr16legend" class="legend"></div>
+  </div>
+
+  <h2>Prioritet for å fjerne hogstavfallet</h2>
+  <div class="legend">
+    <div class="sw" style="border-color:var(--high)"></div><div><b>Høy</b> <span class="desc">· 1 eller flere ekstra biearter</span></div>
+    <div class="sw" style="border-color:var(--med)"></div><div><b>Middels</b> <span class="desc">· en liten gevinst (0 til 1)</span></div>
+    <div class="sw" style="border-color:var(--low)"></div><div><b>Lav</b> <span class="desc">· ingen gevinst ventet</span></div>
+    <div class="sw" style="border-color:var(--none)"></div><div>Ingen prediksjon</div>
+  </div>
+
+  <div class="credits">
+    Bieprediksjoner: <a href="https://www.sciencedirect.com/science/article/pii/S0169204619301185" target="_blank" rel="noopener">Sydenham, Moe &amp; Eldegard (2020)</a>.
+    Kraftledninger og master: <a href="https://www.nve.no/" target="_blank" rel="noopener">NVE</a> (Kraftnett).
+    Skog: SR16, <a href="https://www.nibio.no/" target="_blank" rel="noopener">NIBIO</a>.<br>
+    Kart laget av <b>Megan Nowell</b>, <a href="https://www.nina.no/" target="_blank" rel="noopener">NINA</a>, for NVE.
+    Metode og kode: <a href="https://github.com/NINAnor/PolliNVE" target="_blank" rel="noopener">GitHub · PolliNVE</a>.<br>
+    Prioritetene er modellprediksjoner: sjekk kraftgata i felt før tiltak planlegges.
+  </div>
+</div>
+
+<div id="bm">
+  <button id="bm-btn" title="Bakgrunnskart" aria-label="Velg bakgrunnskart" aria-expanded="false">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3f6b52" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3 2 8l10 5 10-5-10-5z" fill="#dfe9d6"/><path d="m2 12 10 5 10-5"/><path d="m2 16 10 5 10-5"/>
+    </svg>
+  </button>
+  <div id="bm-menu" class="card" role="menu">
+    <button data-b="sat" class="on" role="menuitemradio"><span class="dot" style="background:linear-gradient(135deg,#55704a,#8a9a6a 55%,#b8b39a)"></span>Flyfoto</button>
+    <button data-b="osm" role="menuitemradio"><span class="dot" style="background:linear-gradient(135deg,#f2efe9,#d7e8c8 55%,#aad3df)"></span>Kart (OpenStreetMap)</button>
+    <button data-b="topo" role="menuitemradio"><span class="dot" style="background:linear-gradient(135deg,#f5f1e3,#cfe3b9 55%,#e9d7b4)"></span>Topografisk kart</button>
+  </div>
+</div>
+
+<div id="info" class="card"><button class="close" aria-label="Lukk" onclick="hideInfo()">×</button><div id="infobody"></div></div>
+<div id="hint" class="card">🔍 Zoom inn for å se skjøtselsenhetene</div>
+
+<script>
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol("pmtiles", protocol.tile);
+const data = (f) => "pmtiles://" + new URL("tiles/" + f, window.location.href).href;
+
+const C = { low: "#e9cf7d", med: "#e0953a", high: "#b4462b", none: "#b9b5ab", ink: "#3d3a35" };
+const prioColor = ["match", ["get", "priority"], "High", C.high, "Medium", C.med, "Low", C.low, C.none];
+const PRIO_NB = { High: "Høy", Medium: "Middels", Low: "Lav" };
+
+const style = {
+  version: 8,
+  glyphs: "https://fonts.openmaptiles.org/{fontstack}/{range}.pbf",
+  sources: {
+    sat: { type: "raster", tileSize: 256, maxzoom: 19,
+      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      attribution: "Flyfoto © Esri, Maxar, Earthstar Geographics og GIS User Community" },
+    osm: { type: "raster", tileSize: 256, maxzoom: 19, tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      attribution: "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>-bidragsytere" },
+    topo: { type: "raster", tileSize: 256, maxzoom: 18,
+      tiles: ["https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png"],
+      attribution: "© <a href='https://www.kartverket.no/'>Kartverket</a>" },
+    units: { type: "vector", url: data("units.pmtiles"),
+      attribution: "Bieprediksjoner: <a href='https://www.sciencedirect.com/science/article/pii/S0169204619301185'>Sydenham et al. 2020</a> · Kart: Megan Nowell (NINA)" },
+    lines: { type: "vector", url: data("lines.pmtiles"), attribution: "Kraftledninger og master © NVE" },
+    masts: { type: "vector", url: data("masts.pmtiles") },
+    sr16:  { type: "vector", url: data("sr16.pmtiles"), attribution: "Skog: SR16 © NIBIO" }
+  },
+  layers: [
+    { id: "sat", type: "raster", source: "sat", paint: { "raster-saturation": -0.15, "raster-contrast": -0.05 } },
+    { id: "osm", type: "raster", source: "osm", layout: { visibility: "none" }, paint: { "raster-saturation": -0.35 } },
+    { id: "topo", type: "raster", source: "topo", layout: { visibility: "none" }, paint: { "raster-saturation": -0.2 } },
+    { id: "sr16-fill", type: "fill", source: "sr16", "source-layer": "sr16", minzoom: 12, layout: { visibility: "none" },
+      paint: { "fill-opacity": 0.55, "fill-color": "#888" } },
+    { id: "sr16-line", type: "line", source: "sr16", "source-layer": "sr16", minzoom: 13, layout: { visibility: "none" },
+      paint: { "line-color": "rgba(255,255,255,.55)", "line-width": 0.6 } },
+    { id: "units-hit", type: "fill", source: "units", "source-layer": "units", minzoom: 9,
+      paint: { "fill-color": prioColor, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.35, 13, 0.06] } },
+    { id: "units-halo", type: "line", source: "units", "source-layer": "units", minzoom: 9,
+      paint: { "line-color": "rgba(40,36,30,.45)", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.2, 14, 4.2, 17, 6] } },
+    { id: "units-line", type: "line", source: "units", "source-layer": "units", minzoom: 9,
+      paint: { "line-color": prioColor, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 14, 2.4, 17, 3.6] } },
+    { id: "units-sel", type: "line", source: "units", "source-layer": "units", filter: ["==", ["get", "id"], ""],
+      paint: { "line-color": "#ffffff", "line-width": 5, "line-dasharray": [1.5, 1] } },
+    { id: "lines", type: "line", source: "lines", "source-layer": "lines", minzoom: 11,
+      paint: { "line-color": "#2f2b26", "line-opacity": 0.85,
+               "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 16, ["case", [">=", ["get", "kv"], 132], 2.6, 1.6]] } },
+    { id: "lines-label", type: "symbol", source: "lines", "source-layer": "lines", minzoom: 13.5,
+      layout: { "symbol-placement": "line", "text-field": ["get", "label"], "text-font": ["Open Sans Regular"],
+                "text-size": 12, "symbol-spacing": 260, "text-offset": [0, -0.8] },
+      paint: { "text-color": "#2f2b26", "text-halo-color": "rgba(255,255,255,.95)", "text-halo-width": 1.6 } },
+    { id: "masts", type: "circle", source: "masts", "source-layer": "masts", minzoom: 14,
+      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 2.5, 18, 6], "circle-color": "#ffffff",
+               "circle-stroke-color": "#2f2b26", "circle-stroke-width": 1.6 } }
+  ]
+};
+
+const map = new maplibregl.Map({ container: "map", style, center: [10.1, 59.75], zoom: 7.6, minZoom: 6, maxZoom: 18.5,
+  attributionControl: { compact: true }, hash: true, locale: {
+    "NavigationControl.ZoomIn": "Zoom inn", "NavigationControl.ZoomOut": "Zoom ut",
+    "NavigationControl.ResetBearing": "Tilbakestill retning mot nord",
+    "GeolocateControl.FindMyLocation": "Finn min posisjon", "GeolocateControl.LocationNotAvailable": "Posisjon er ikke tilgjengelig",
+    "AttributionControl.ToggleAttribution": "Vis eller skjul kilder", "ScaleControl.Meters": "m", "ScaleControl.Kilometers": "km" } });
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "bottom-right");
+map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "bottom-right");
+
+// basemap picker
+const bm = document.getElementById("bm"), bmBtn = document.getElementById("bm-btn");
+const setBm = (open) => { bm.classList.toggle("open", open); bmBtn.setAttribute("aria-expanded", open); };
+bmBtn.addEventListener("click", (e) => { e.stopPropagation(); setBm(!bm.classList.contains("open")); });
+document.addEventListener("click", (e) => { if (!bm.contains(e.target)) setBm(false); });
+document.querySelectorAll("#bm-menu button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#bm-menu button").forEach(x => x.classList.toggle("on", x === b));
+  ["sat", "osm", "topo"].forEach(id => map.setLayoutProperty(id, "visibility", id === b.dataset.b ? "visible" : "none"));
+  setBm(false);
+}));
+
+// layer toggles
+const show = (ids, on) => ids.forEach(id => map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
+document.getElementById("t-units").addEventListener("change", e => show(["units-hit", "units-halo", "units-line", "units-sel"], e.target.checked));
+document.getElementById("t-lines").addEventListener("change", e => show(["lines", "lines-label", "masts"], e.target.checked));
+document.getElementById("t-sr16").addEventListener("change", e => {
+  show(["sr16-fill", "sr16-line"], e.target.checked);
+  document.getElementById("sr16opts").style.display = e.target.checked ? "block" : "none";
+  if (e.target.checked) setSr16(document.getElementById("sr16var").value);
+});
+
+// SR16 colouring
+const SR16 = {
+  species: { label: "Treslag", cat: [["Gran", "#2f6b4f"], ["Furu", "#c08a3e"], ["Blandet bartre", "#6f8f4e"], ["Blandingsskog", "#a7b86a"], ["Lauv", "#8fd18a"], ["Ikke tresatt", "#d9d2c2"]] },
+  site_index: { label: "Bonitet (H40, m)", steps: [[0, "#efe6cf"], [8, "#d7e3b0"], [11, "#b5d08e"], [14, "#8bbd72"], [17, "#5e9e5c"], [20, "#3b7c4a"], [23, "#1f5a37"]] },
+  volume: { label: "Tømmervolum (m³/ha)", steps: [[0, "#f1ead6"], [50, "#d9e6b8"], [100, "#b2d394"], [200, "#7fb874"], [300, "#4f9a5c"], [400, "#2a7046"]] },
+  height_m: { label: "Overhøyde (m)", steps: [[0, "#f1ead6"], [5, "#dce8bd"], [10, "#b6d699"], [15, "#86bd78"], [20, "#579f5f"], [25, "#2f7a49"]] },
+  age: { label: "Bestandsalder (år)", steps: [[0, "#f1ead6"], [20, "#dde4b4"], [40, "#bcd08f"], [60, "#94b870"], [80, "#6c9b57"], [100, "#477a43"], [120, "#2d5a33"]] }
+};
+function setSr16(v) {
+  const s = SR16[v]; let expr, html = "";
+  if (s.cat) {
+    expr = ["match", ["get", "species"]]; s.cat.forEach(([k, c]) => { expr.push(k, c); html += `<div class="swf" style="background:${c}"></div><div>${k}</div>`; }); expr.push("#cccccc");
+  } else {
+    expr = ["step", ["coalesce", ["get", v], 0], s.steps[0][1]];
+    s.steps.slice(1).forEach(([k, c]) => expr.push(k, c));
+    s.steps.forEach(([k, c], i) => { const nx = s.steps[i + 1]; html += `<div class="swf" style="background:${c}"></div><div>${nx ? k + "–" + nx[0] : k + "+"}</div>`; });
+  }
+  map.setPaintProperty("sr16-fill", "fill-color", expr);
+  document.getElementById("sr16legend").innerHTML = `<div></div><div class="desc">${s.label}</div>` + html;
+}
+document.getElementById("sr16var").addEventListener("change", e => setSr16(e.target.value));
+
+// zoom hint
+const hint = document.getElementById("hint");
+const updHint = () => { hint.style.display = map.getZoom() < 10.5 ? "block" : "none";
+  hint.textContent = map.getZoom() < 9 ? "🔍 Zoom inn for å se skjøtselsenhetene" : "🔍 Zoom videre inn for å se kraftledninger, master og skogkartet"; };
+map.on("zoomend", updHint); map.on("load", updHint);
+
+// info panel
+const fmt = (x, d = 0) => (x === null || x === undefined || x === "") ? "–" : Number(x).toLocaleString("nb-NO", { maximumFractionDigits: d, minimumFractionDigits: d });
+const esc = (s) => (s ?? "–").toString().replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const nett = (g) => { if (!g) return "–"; const m = /\(([^)]+)\)/.exec(g); return m ? m[1] : (g === "Unspecified" ? "Uspesifisert" : g); };
+const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+const info = document.getElementById("info"), body = document.getElementById("infobody");
+function hideInfo() { info.style.display = "none"; map.setFilter("units-sel", ["==", ["get", "id"], ""]); }
+window.hideInfo = hideInfo;
+
+function unitHtml(p) {
+  const col = { High: C.high, Medium: C.med, Low: C.low }[p.priority] || C.none;
+  const txt = PRIO_NB[p.priority] ? PRIO_NB[p.priority] + " prioritet" : "Ingen prediksjon";
+  const g = p.gain;
+  const gainTxt = (g === null || g === undefined) ? "Ingen prediksjon for denne enheten." :
+    (g >= 0 ? `Å fjerne hogstavfallet ventes å gi <b>${fmt(g, 1)} flere</b> biearter enn vanlig rydding der virket blir liggende.` :
+              `Å fjerne hogstavfallet ventes <b>ikke</b> å gi flere biearter her (${fmt(g, 1)} arter).`);
+  return `<h3>Skjøtselsenhet</h3><span class="badge" style="background:${col};color:${p.priority === "Low" ? C.ink : "#fff"}">${txt}</span>
+    <div class="bees"><div><b>${fmt(p.sr_uncut, 1)}</b><span>biearter<br>uhogd</span></div>
+    <div><b>${fmt(p.sr_cut, 1)}</b><span>biearter<br>hogd, virket ligger</span></div>
+    <div><b>${fmt(p.sr_cutremove, 1)}</b><span>biearter<br>hogd og fjernet</span></div></div>
+    <p class="gain">${gainTxt}</p>
+    <table class="kv">
+    ${row("Areal", fmt(p.area_m2) + " m²")}
+    ${row("Kraftledning", (p.kv ? fmt(p.kv, 0) + " kV" : "–") + (p.line_name ? " · " + esc(p.line_name) : ""))}
+    ${row("Ledningseier", esc(p.owner))}
+    ${p.n_lines > 1 ? row("Ledninger i denne kraftgata", p.n_lines + " (" + esc(p.owners_all) + ")") : ""}
+    ${row("Nettnivå", esc(nett(p.grid_level)))}
+    ${row("Ryddebredde", fmt(p.width_m) + " m")}
+    ${row("Master i begge ender", p.mast_both ? "ja" : "nei (avsluttet ved ledningsende eller knekkpunkt)")}
+    ${row("Gevinst, 75-persentil", fmt(p.gain_p75, 2) + " arter")}
+    ${row("Andel dekket av prediksjonskartet", fmt(100 * p.raster_cover) + " %")}
+    ${row("Enhets-ID", esc(p.id))}</table>`;
+}
+function srHtml(p) {
+  return `<h3>Skog (SR16)</h3><table class="kv">
+    ${row("Treslag", esc(p.species))}${row("Bonitet (H40)", fmt(p.site_index))}
+    ${row("Tømmervolum", fmt(p.volume) + " m³/ha")}${row("Overhøyde", fmt(p.height_m, 1) + " m")}
+    ${row("Bestandsalder", fmt(p.age) + " år")}${row("Kronedekning", fmt(p.crown_cover) + " %")}
+    ${p.harvest_year ? row("Registrert hogst", p.harvest_year) : ""}</table>
+    <p class="credits">Skogdata: SR16, NIBIO. Verdiene er modellestimater fra laserskanning og flybilder.</p>`;
+}
+map.on("click", (e) => {
+  const f = map.queryRenderedFeatures(e.point, { layers: ["masts", "lines", "units-hit", "sr16-fill"].filter(l => map.getLayoutProperty(l, "visibility") !== "none") });
+  if (!f.length) { hideInfo(); return; }
+  const top = f[0], p = top.properties;
+  let html;
+  if (top.layer.id === "masts") html = `<h3>Mast</h3><table class="kv">${row("Eier", esc(p.owner))}${p.name ? row("Navn", esc(p.name)) : ""}${row("NVE-ID", esc(p.nve_id))}</table><p class="credits">Data: NVE Kraftnett.</p>`;
+  else if (top.layer.id === "lines") html = `<h3>Kraftledning</h3><table class="kv">${row("Spenning", esc(p.label))}${row("Eier", esc(p.owner))}${p.name ? row("Navn", esc(p.name)) : ""}${row("Nettnivå", esc(nett(p.grid_level)))}${p.year ? row("I drift siden", p.year) : ""}${row("NVE-ID", esc(p.nve_id))}</table><p class="credits">Data: NVE Kraftnett.</p>`;
+  else if (top.layer.id === "units-hit") { html = unitHtml(p); map.setFilter("units-sel", ["==", ["get", "id"], p.id]); }
+  else html = srHtml(p);
+  body.innerHTML = html; info.style.display = "block";
+});
+map.on("mousemove", (e) => {
+  const f = map.queryRenderedFeatures(e.point, { layers: ["units-hit", "lines", "masts"] });
+  map.getCanvas().style.cursor = f.length ? "pointer" : "";
+});
+</script>
+</body>
+</html>

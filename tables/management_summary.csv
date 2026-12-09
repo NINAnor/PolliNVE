@@ -1,21 +1,26 @@
 item,value
 Line pieces (vertex to vertex),238404
-Parallel piece pairs,17935
-Shared-corridor groups,2587
-Line length in shared corridors (km),3712.3
+Parallel piece pairs,71176
+Shared-corridor groups,6717
+Line length in shared corridors (km),8178.8
 "Line length, total (km)",25122.1
-"Centreline shift, median (m)",2.2
-"Centreline shift, 95th percentile (m)",15.4
+"Centreline shift, median (m)",1.5
+"Centreline shift, 95th percentile (m)",15.1
 Masts within 1 km of the AOI,234554
-Masts used as span ends,146051
-Spans,176892
-Spans with a mast at both ends,165972
-Spans dropped (outside the AOI),5993
+Masts used as span ends,142766
+Spans,152637
+Spans with a mast at both ends,141569
+Spans dropped (outside the AOI),882
 Corridor footprint (daa),407502
-Spans with forest,132510
-Management units,222708
-Management unit area (daa),235741
+Spans with forest,116858
+"Small fragments dropped (< 100 m2, value < 1 or missing)",31344
+"Small fragments merged into the nearest unit (< 100 m2, value >= 1)",1071
+Management units,131989
+Units of high priority,6533
+Units of medium priority,46853
+Units of low priority,74369
+Management unit area (daa),234713
 Forest share of footprint (%),57.9
-Units with no raster values,10075
+Units with no raster values,4234
 Invalid geometries,0
-Overlapping unit pairs,84
+Overlapping unit pairs,32

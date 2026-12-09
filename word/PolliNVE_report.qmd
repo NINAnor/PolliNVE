@@ -1,0 +1,297 @@
+---
+title: "Room for wild bees under the power lines"
+subtitle: "Where removing the cut branches from powerline clearings could help wild bees most in south-eastern Norway"
+author: "Megan Nowell, Norwegian Institute for Nature Research (NINA)"
+date: today
+date-format: "D MMMM YYYY"
+format:
+  docx:
+    reference-doc: reference.docx
+    fig-dpi: 200
+    toc: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+source(here::here("_common.R"))
+source(here::here("word", "ill_helpers.R"))
+library(knitr)
+library(patchwork)
+opts_chunk$set(dev = "ragg_png", dpi = 200)
+
+repo_url <- "https://github.com/NINAnor/PolliNVE"
+map_url  <- "https://ninanor.github.io/PolliNVE/"
+fmt <- function(x, d = 0) format(round(x, d), big.mark = ",", nsmall = d, scientific = FALSE)
+
+# corridor statistics (code/2_corridors.R) and the management units (code/3-6)
+by_class <- read_csv(here("tables", "corridor_by_class.csv"), show_col_types = FALSE) |>
+  mutate(kv_class = factor(kv_class, levels = levels(corridor_classes$kv_class)))
+segments <- readRDS(file.path(dir_derived, "segments_area.rds"))
+msum <- read_csv(here("tables", "management_summary.csv"), show_col_types = FALSE)
+mval <- setNames(msum$value, msum$item)
+prio <- readRDS(file.path(dir_mgmt, "units_priority.rds")) |>
+  mutate(priority = factor(priority, levels = priority_levels))
+
+tot_km  <- sum(by_class$line_km)
+tot_daa <- mval[["Corridor footprint (daa)"]]
+forest_daa <- mval[["Management unit area (daa)"]]
+forest_pct <- 100 * forest_daa / tot_daa
+n_owner <- n_distinct(segments$eier)
+by_prio <- prio |> group_by(priority) |> summarise(n = n(), daa = sum(area_m2) / 1000, .groups = "drop") |>
+  mutate(pct = 100 * daa / sum(daa))
+p_daa <- setNames(by_prio$daa, by_prio$priority); p_pct <- setNames(by_prio$pct, by_prio$priority)
+p_n <- setNames(by_prio$n, by_prio$priority)
+
+prio_cols <- c(Low = pal$low, Medium = pal$med, High = pal$high, `No raster value` = pal$none)
+tidy_owner <- function(x) str_to_title(x) |> str_replace_all("\\b(As|Asa|Sf|Da|Ba|Ks)\\b", \(m) toupper(m))
+
+# a calm ggplot look that matches the illustrations
+theme_soft <- function(base = 17) {
+  theme_minimal(base_size = base, base_family = body) +
+    theme(plot.background = element_rect(fill = pal$paper, colour = NA),
+          panel.grid.major.y = element_blank(), panel.grid.minor = element_blank(),
+          panel.grid.major.x = element_line(colour = adjustcolor(pal$ink2, 0.12), linewidth = 0.4),
+          axis.text = element_text(colour = pal$ink2), axis.title = element_text(colour = pal$ink2),
+          plot.title = element_text(family = hand, size = base * 1.6, colour = pal$ink),
+          plot.subtitle = element_text(colour = pal$ink2), plot.title.position = "plot",
+          legend.position = "none", plot.margin = margin(12, 24, 12, 12))
+}
+# horizontal bars with rounded ends: df needs columns y (factor), v (value), lab and col
+round_bars <- function(df, title = NULL) {
+  ggplot(df, aes(y = y)) +
+    geom_segment(aes(x = 0, xend = max(v), yend = y), colour = adjustcolor(pal$ink2, 0.08), linewidth = 9, lineend = "round") +
+    geom_segment(aes(x = 0, xend = v, yend = y, colour = I(col)), linewidth = 9, lineend = "round") +
+    geom_text(aes(x = v, label = lab), hjust = -0.1, family = body, size = 5.2, colour = pal$ink) +
+    scale_x_continuous(labels = lab_num, expand = expansion(mult = c(0.01, 0.42))) +
+    labs(x = NULL, y = NULL, title = title) + theme_soft()
+}
+```
+
+```{r hero}
+#| fig-width: 16
+#| fig-height: 9
+#| out-width: 100%
+include_graphics(here::here("word", "img", "ill_landscape.png"))
+```
+
+## Why wild bees need our help
+
+Bees are the most important pollinators of wild plants and many crops. Nearly 90 % of the world's wild flowering plants depend, at least in part, on animals for pollination, and more than three quarters of the leading types of food crops benefit from it (IPBES 2016). Honey bees get most of the attention, but most of the work is done by wild bees, the bumblebees and many solitary bees, and a rich mix of wild pollinators improves pollination even where honey bees are plentiful.
+
+Norway has about 210 species of wild bees. Many of them are in decline, in Norway as in the rest of Europe, although less steeply here than in the most intensively farmed regions. In the 2015 Norwegian Red List, 30 % of the 208 bee species assessed were red-listed (Norwegian Ministries 2018), and seven species are now assessed as critically endangered (Artsdatabanken 2021). The main causes are well known: the loss and fragmentation of flower-rich habitat as old hay meadows and pastures are abandoned, become overgrown or are farmed more intensively, together with pesticides, harmful alien species and climate change (IPBES 2016; Norwegian Ministries 2018).
+
+### A national strategy for wild bees
+
+In 2018 the Norwegian government adopted a *National pollinator strategy* ([Norwegian Ministries 2018](https://www.regjeringen.no/contentassets/3e16b8410e704d54af40bcb3e687fb4e/national-pollinator-strategy.pdf)). Its main goal is to secure viable populations of wild bees and other pollinating insects, so that pollination in food production and natural ecosystems is maintained. To get there, it asks for more knowledge about what makes good habitat and which actions work, for less loss of habitat and more continuous good habitat, and for this knowledge to be shared with those who manage the land.
+
+The strategy speaks directly to power lines:
+
+- It lists **land beneath power lines** among the areas that are important for pollinators, together with forest clearings and edges, road verges and semi-natural meadows.
+- It asks the **energy sector** to prioritise consideration for pollinators in how it manages its land.
+- It notes that the land under power lines must be managed regularly to keep it from becoming overgrown, and that this land can be good habitat for pollinators *if it is managed in a way that favours flowering plants*. It points to the field experiments in eastern Norway, where the best results came from clearings in which the branches and trees were **cut and removed** (Sydenham et al. 2016, 2020).
+
+This project takes that last point a step further: from knowing *which* management works best, to knowing *where* it would make the most difference.
+
+::: {custom-style="Block Text"}
+**Making the most of the clearings that already exist.** Clearing forest for power lines comes at an environmental cost. The open strips break up the forest, create new forest edges, expose the trees along them to wind, and cut the links between the root systems and fungal networks of the trees on either side. The existing clearings must also be kept open for the safety of the lines, so they are cut every few years. Within these clearings, how the cutting is done matters for wild bees, and a small change to the routine could turn many of them into better habitat for species in decline.
+:::
+
+## The PolliNVE project
+
+The Norwegian Water Resources and Energy Directorate (NVE) asked NINA to make map layers that show where wild-bee-friendly management of powerline clearings would make the most difference in south-eastern Norway. The project builds on a field experiment and the peer-reviewed prediction models of Sydenham, Moe & Eldegard ([2020](https://www.sciencedirect.com/science/article/pii/S0169204619301185)), and links them to NVE's own map of the power grid.
+
+The result is a set of **management units**: the parts of each powerline clearing that run through forest, cut from one mast to the next. Each unit has a **priority** for management (low, medium or high) based on how many more bee species are predicted to occur if the cut branches are removed. The units can be explored in an online map viewer: `r map_url`.
+
+### What is the management?
+
+When a powerline clearing is maintained, the trees and shrubs are cut and usually left lying where they fall. In a field experiment in 19 powerline clearings, Sydenham and colleagues compared three regimes:
+
+```{r fig-treatments}
+#| fig-cap: "The three management regimes tested in the field experiment (Sydenham et al. 2016, 2020)."
+#| out-width: 100%
+include_graphics(here::here("word", "img", "ill_treatments.png"))
+```
+
+Leaving the branches creates a thick layer of woody debris that covers the ground. Removing it opens the ground for flowering plants and for the many bees that nest in the soil. **Cutting and removing** gave the most bee species, but only where the soil is productive and the clearing is dominated by flowering herbs rather than dwarf shrubs such as heather and bilberry (Sydenham et al. 2016, 2020). Because those conditions can be predicted from maps (elevation, terrain, soil productivity, climate and the surrounding forest), the gain from removing the debris could be predicted for the whole region in 50 × 50 m cells (Sydenham et al. 2020).
+
+::: {custom-style="Block Text"}
+**The question this project answers.** The clearings under power lines have to be cut anyway. What this project maps is *where removing the cut wood would give an additional benefit for wild bees*, compared with the usual practice of leaving it on the ground.
+:::
+
+## How the maps were made
+
+We combined four map layers (@fig-layers). The full method, with all code, is documented in the project's GitHub repository (`r repo_url`). In short:
+
+```{r fig-layers}
+#| fig-cap: "The four map layers that were combined."
+#| out-width: 85%
+include_graphics(here::here("word", "img", "ill_layers.png"))
+```
+
+1. **Power lines and masts.** All overhead power lines and masts in the study area were taken from NVE's Kraftnett dataset.
+2. **Clearing width.** The width of the clearing depends on the voltage. It was measured on aerial images for each voltage, from about 5 m for the smallest lines to 40 m for the 420 kV lines. Where several lines run side by side, they share one wider clearing.
+3. **Forest.** Only the parts of the clearings that run through forest can be managed in this way, so the clearings were combined with NIBIO's forest map SR16.
+4. **Predicted gain for bees.** For each piece of clearing, we took the predicted gain in bee species from cutting *and* removing the debris, compared with the usual cutting (Sydenham et al. 2020).
+
+The clearings were then cut into **spans**, from one mast to the next, because that is a practical unit for planning work along a line. Where a span runs through forest, that part of it is a **management unit** (@fig-units). Very small pieces (less than `r frag_min_m2` m²) were dropped, unless they had a high predicted gain, in which case they were joined to the nearest unit, in the same span or the next one.
+
+```{r fig-units}
+#| fig-cap: "From clearing to management units. Each unit is outlined in the colour of its priority."
+#| out-width: 100%
+include_graphics(here::here("word", "img", "ill_units.png"))
+```
+
+Each unit's **priority** comes from the median predicted gain in the number of bee species if the debris is removed:
+
+- **High**: at least one more bee species is predicted (gain of 1 or more).
+- **Medium**: a small gain (between 0 and 1).
+- **Low**: no gain is predicted (below 0).
+
+## Results
+
+### The power lines and their clearings
+
+```{r fig-keys}
+#| fig-width: 16
+#| fig-height: 4.2
+#| out-width: 100%
+#| fig-cap: "The powerline clearings in the study area in numbers."
+grid.newpage()
+pushViewport(viewport(xscale = c(0, 16), yscale = c(0, 4.2)))
+grid.rect(gp = gpar(fill = pal$paper, col = NA))
+cards <- list(
+  list(fmt(tot_km), "km of overhead power line", pal$pylon),
+  list(fmt(tot_daa / 1000), "km² of powerline clearing", pal$meadow2),
+  list(paste0(fmt(forest_pct), " %"), "of the clearing runs through forest", pal$hill2),
+  list(fmt(n_owner), "grid companies own the lines", pal$med)
+)
+for (k in seq_along(cards)) {
+  x <- 2.05 + (k - 1) * 3.95
+  grid.roundrect(x, 2.1, width = 3.6, height = 3.4, r = unit(0.25, "in"), default.units = "native",
+                 gp = gpar(fill = "white", col = adjustcolor(pal$ink2, 0.2), lwd = 1.5))
+  grid.circle(x, 3.15, 0.38, default.units = "native", gp = gpar(fill = adjustcolor(cards[[k]][[3]], 0.85), col = NA))
+  label(x, 2.05, cards[[k]][[1]], size = 40, font = body, face = 2)
+  label(x, 1.05, cards[[k]][[2]], size = 19)
+}
+```
+
+There are `r fmt(tot_km)` km of overhead power lines in the study area. Their clearings cover `r fmt(tot_daa)` daa (`r fmt(tot_daa / 1000)` km²). Most of the line length is in the local distribution grid (10–22 kV), but the wide clearings of the high-voltage lines (132–420 kV) make up a large share of the area (@fig-type).
+
+```{r fig-type}
+#| fig-width: 12
+#| fig-height: 4.6
+#| out-width: 100%
+#| fig-cap: "Clearing area (bars) and line length by voltage class and by grid level."
+a <- by_class |> filter(line_km > 1) |>
+  transmute(y = fct_rev(kv_class), v = area_daa, lab = sprintf("%s daa · %s km", fmt(area_daa), fmt(line_km)), col = pal$hill2) |>
+  round_bars("By voltage")
+lv <- segments |> mutate(level = str_remove(level, " \\(.*")) |>
+  group_by(level) |> summarise(daa = sum(area_m2) / 1000, km = sum(len_in_aoi_m, na.rm = TRUE) / 1000) |>
+  filter(daa > 100) |>
+  transmute(y = fct_reorder(level, daa), v = daa, lab = sprintf("%s daa · %s km", fmt(daa), fmt(km)), col = pal$mount2) |>
+  round_bars("By grid level")
+a + lv
+```
+
+```{r fig-owner}
+#| fig-width: 12
+#| fig-height: 5
+#| out-width: 100%
+#| fig-cap: "Clearing area and line length for the ten grid companies with the largest clearing area."
+own <- segments |> group_by(eier) |>
+  summarise(daa = sum(area_m2) / 1000, km = sum(len_in_aoi_m, na.rm = TRUE) / 1000, .groups = "drop") |>
+  arrange(desc(daa))
+bind_rows(head(own, 10), own |> slice(-(1:10)) |>
+            summarise(eier = sprintf("Other (%d companies)", n()), daa = sum(daa), km = sum(km))) |>
+  transmute(y = fct_rev(fct_inorder(tidy_owner(eier))), v = daa, lab = sprintf("%s daa · %s km", fmt(daa), fmt(km)),
+            col = ifelse(str_starts(eier, "Other"), pal$none, pal$hill2)) |>
+  round_bars()
+```
+
+### How much of the clearing runs through forest?
+
+About `r fmt(forest_pct)` % of the clearing area, `r fmt(forest_daa)` daa, runs through forest (@fig-forest). The rest crosses farmland, mires, water, roads and built-up land, where removing branches after clearing is not relevant.
+
+```{r fig-forest}
+#| fig-width: 12
+#| fig-height: 3.6
+#| out-width: 100%
+#| fig-cap: !expr 'sprintf("Each symbol is 1 %% of the clearing area: %s %% runs through forest (trees), the rest through open land (flowers).", fmt(forest_pct))'
+grid.newpage()
+pushViewport(viewport(xscale = c(0, 25), yscale = c(0, 6)))
+grid.rect(gp = gpar(fill = pal$paper, col = NA))
+nf <- round(forest_pct)
+for (k in 0:99) {
+  x <- 1.5 + (k %/% 5) * 1.15; y <- 4.9 - (k %% 5) * 1.0
+  if (k < nf) spruce(x, y - 0.42, 0.85, pal$spruce[1 + k %% 3]) else {
+    grid.circle(x, y, 0.3, default.units = "native", gp = gpar(fill = pal$meadow, col = NA))
+    grid.points(x + c(-0.12, 0.1, 0, 0.14), y + c(0.05, 0.1, -0.12, -0.08), pch = 16, size = unit(5, "pt"),
+                default.units = "native", gp = gpar(col = pal$flower[c(1, 2, 4, 5)]))
+  }
+}
+```
+
+### Where does removing the debris help most?
+
+```{r fig-priority}
+#| fig-width: 12
+#| fig-height: 3.4
+#| out-width: 100%
+#| fig-cap: "Area of the management units in each priority class (number of units in brackets)."
+by_prio |>
+  transmute(y = fct_rev(priority), v = daa, lab = sprintf("%s daa  (%s %%, %s units)", fmt(daa), fmt(pct), fmt(n)),
+            col = prio_cols[as.character(priority)]) |>
+  round_bars() + theme(axis.text.y = element_text(family = hand, size = 24, colour = pal$ink))
+```
+
+Of the `r fmt(forest_daa)` daa of clearing in forest, `r fmt(p_daa[["High"]])` daa (`r fmt(p_pct[["High"]])` %) has **high** priority: removing the debris is predicted to give at least one more bee species. Another `r fmt(p_pct[["Medium"]])` % has **medium** priority. For about two thirds of the area (`r fmt(p_pct[["Low"]])` %) no gain is predicted, mostly where the clearings run through poor, dwarf-shrub dominated forest at higher elevations. @fig-map shows where the units of each class are.
+
+```{r fig-map}
+#| fig-width: 9
+#| fig-height: 10
+#| out-width: 80%
+#| fig-cap: "Management units by priority (one dot per unit; high priority drawn on top). Explore the units in detail in the online map viewer."
+aoi <- st_read(path_aoi, quiet = TRUE) |> st_transform(crs_mgmt)
+prio |> filter(priority != "No raster value") |>
+  arrange(match(priority, c("Low", "Medium", "High"))) |>
+  ggplot() +
+  geom_sf(data = aoi, fill = adjustcolor(pal$meadow, 0.25), colour = pal$ink2, linewidth = 0.4) +
+  geom_point(aes(x, y, colour = priority, size = priority), stroke = 0) +
+  scale_size_manual(values = c(Low = 0.25, Medium = 0.45, High = 0.9), guide = "none") +
+  scale_colour_manual(values = prio_cols, name = NULL, guide = guide_legend(override.aes = list(size = 4))) +
+  coord_sf(crs = st_crs(crs_mgmt), datum = NA) + labs(x = NULL, y = NULL) +
+  theme_soft() + theme(legend.position = "bottom", legend.text = element_text(family = hand, size = 22),
+                       panel.grid.major = element_blank())
+```
+
+## Using the maps
+
+The **online map viewer** (`r map_url`, in Norwegian) shows the outline of every management unit coloured by priority, on top of aerial images, a road map or a topographic map (chosen with the small layers button in the upper right corner). Click a unit to see its predicted values, the voltage and owner of the line, and the masts at each end. When you zoom in, the power lines (with their voltage) and the masts appear, and the forest map SR16 (tree species, site index, volume, age and height) can be switched on.
+
+::: {custom-style="Block Text"}
+**Keep in mind.** The priorities are predictions, not measurements. They are based on a field experiment in 19 clearings and on 50 × 50 m prediction cells, which are often wider than the clearing itself. The forest map and the power-line data can be out of date in places. Use the map to choose where to look first, and check the clearing on the ground before planning the work. The thresholds for low, medium and high priority are provisional.
+:::
+
+## Data and credits
+
+- Power lines and masts: NVE Kraftnett (Norwegian Water Resources and Energy Directorate), downloaded 27 November 2026.
+- Forest: SR16 forest resource map, NIBIO (Norwegian Institute of Bioeconomy Research).
+- Predicted bee species richness and management effects: Sydenham, Moe & Eldegard (2020), <https://www.sciencedirect.com/science/article/pii/S0169204619301185>.
+- Analysis, maps and illustrations: Megan Nowell (NINA). Project lead: Markus A.K. Sydenham (NINA). Commissioned by NVE.
+
+## References
+
+Artsdatabanken (2021). *Norsk rødliste for arter 2021*. Artsdatabanken, Trondheim.
+
+Eldegard, K., Eyitayo, D. L., Lie, M. H. & Moe, S. R. (2017). Can powerline clearings be managed to promote insect-pollinated plants and species associated with semi-natural grasslands? *Landscape and Urban Planning* 167, 419–428.
+
+IPBES (2016). *Summary for policymakers of the assessment report of the Intergovernmental Science-Policy Platform on Biodiversity and Ecosystem Services on pollinators, pollination and food production*. IPBES secretariat, Bonn.
+
+Norwegian Ministries (2018). *National pollinator strategy: a strategy for viable populations of wild bees and other pollinating insects*. Oslo. <https://www.regjeringen.no/contentassets/3e16b8410e704d54af40bcb3e687fb4e/national-pollinator-strategy.pdf>
+
+Sydenham, M. A. K., Moe, S. R., Stanescu-Yadav, D. N., Totland, Ø. & Eldegard, K. (2016). The effects of habitat management on the species, phylogenetic and functional diversity of bees are modified by the environmental context. *Ecology and Evolution* 6, 961–973. <https://doi.org/10.1002/ece3.1963>
+
+Sydenham, M. A. K., Moe, S. R. & Eldegard, K. (2020). When context matters: Spatial prediction models of environmental conditions can identify target areas for wild bee habitat management interventions. *Landscape and Urban Planning* 193, 103673. <https://www.sciencedirect.com/science/article/pii/S0169204619301185>
