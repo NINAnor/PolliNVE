@@ -1,6 +1,6 @@
 # Making map layers available for wild-bee-friendly management of powerline clearings in south-eastern Norway
 Megan Nowell
-2026-12-08
+2026-12-10
 
 - [1. Introduction](#1-introduction)
 - [2. Data sources](#2-data-sources)
@@ -143,7 +143,7 @@ each regime, and the difference between them, for every cell
 (<a href="#tbl-mgmt" class="quarto-xref">Table 2</a>). The difference
 *cut and remove* minus *cut* (`CutRemoveVsCut`) is the expected gain
 from removing the debris after the normal clearing, and is used here to
-set the management priority (section 4.1). The predictions apply to
+set the management priority (section 4.3). The predictions apply to
 powerline clearings in forest in this region, and are based on a limited
 number of experimental sites.
 
@@ -1090,15 +1090,137 @@ units_pre_ids <- units$polygon_id
 
 </details>
 
+### 3.5 Bee predictions for all forest
+
+The predicted management effects are also delivered as a raster for all
+forest in the study area, not only the powerline clearings. This shows
+the predicted gain wherever a clearing might be made in future, and lets
+users summarise the predictions over their own areas. The values are
+predictions for a powerline clearing at that place, not for the forest
+as it stands (section 2.3). The raster is made by
+`code/9_raster_forest.R` (`pixi run raster-forest`, about one hour).
+
+**1. Burn SR16 onto the raster grid.** The SR16 forest polygons (the
+same source as step 7 in section 3.4) are read in 20 km tiles with a
+spatial filter, because SR16 holds about 17 million polygons nationally
+and reading them all at once runs out of memory. Each tile is burnt onto
+the 50 m grid of *Predicted management effects*. A cell counts as forest
+if its centre lies inside an SR16 polygon.
+
+<details class="code-fold">
+<summary>Code</summary>
+
+``` r
+r <- rast(path_mgmt_tif)
+stopifnot(crs(r, describe = TRUE)$code == "32633", all(res(r) == 50))
+band_names <- c(control = "BeeSRcontrol", cut = "BeeSRcut", cut_remove = "BeeSRcutANDremove",
+                d_cutremove_vs_cut = "CutRemoveVsCut", d_cutremove_vs_control = "CutRemoveVsUnCut")
+stopifnot(identical(unname(names(r)), unname(band_names)))
+
+# SR16 (17 million polygons nationally) is read in 20 km tiles with a spatial filter and
+# burnt onto the raster's own grid (cell centre inside a polygon = forest). Reading it all
+# at once runs out of memory.
+template <- rast(r[[1]])
+crs(template) <- "EPSG:25833"             # same grid; SR16 is ETRS89, the raster WGS 84 (null shift)
+tile_m <- 20000
+e <- as.vector(ext(template))
+xs <- seq(e[["xmin"]], e[["xmax"]] - 1, by = tile_m)
+ys <- seq(e[["ymin"]], e[["ymax"]] - 1, by = tile_m)
+tiles <- expand.grid(x = xs, y = ys)
+sql <- paste("SELECT gid FROM", sr16_layer)
+parts <- list()
+for (k in seq_len(nrow(tiles))) {
+  te <- ext(tiles$x[k], min(tiles$x[k] + tile_m, e[["xmax"]]),
+            tiles$y[k], min(tiles$y[k] + tile_m, e[["ymax"]]))
+  b <- as.vector(te)
+  wkt <- st_as_text(st_as_sfc(st_bbox(b[c("xmin", "ymin", "xmax", "ymax")], crs = st_crs(crs_mgmt))))
+  sr16 <- st_read(path_sr16, query = sql, wkt_filter = wkt, quiet = TRUE)
+  if (nrow(sr16) == 0) next
+  parts[[length(parts) + 1]] <- rasterize(vect(st_geometry(sr16)), crop(template, te), background = NA)
+  if (k %% 25 == 0) message(sprintf("tile %d / %d (%.1f min)", k, nrow(tiles),
+                                    as.numeric(difftime(Sys.time(), t_start, units = "mins"))))
+}
+forest <- merge(sprc(parts)) |> extend(template)
+crs(forest) <- crs(r)
+stopifnot(compareGeom(r, forest))
+```
+
+</details>
+
+**2. Clip and write.** All five bands
+(<a href="#tbl-mgmt" class="quarto-xref">Table 2</a>) are set to NA
+outside forest. The values in forest are unchanged, and the grid is not
+resampled. As in section 3.4, the raster is relabelled from WGS 84 / UTM
+33N to ETRS89 / UTM 33N (EPSG:25833). It is written as a Cloud Optimized
+GeoTIFF with DEFLATE compression and internal overviews.
+
+<details class="code-fold">
+<summary>Code</summary>
+
+``` r
+r_forest <- mask(r, forest)               # NA outside SR16 forest
+names(r_forest) <- names(band_names)
+crs(r_forest) <- "EPSG:25833"             # relabel only; see the note at the top
+
+tmp <- file.path(tempdir(), basename(tif_out))   # write locally, then copy to the network drive
+writeRaster(r_forest, tmp, filetype = "COG", overwrite = TRUE,
+            gdal = c("COMPRESS=DEFLATE", "PREDICTOR=YES", "BIGTIFF=IF_SAFER"))
+file.copy(tmp, tif_out, overwrite = TRUE)
+
+n_in  <- global(r[[1]], "notNA")[[1]]
+n_out <- global(r_forest[[1]], "notNA")[[1]]
+message(sprintf("%s of %s cells with values are in SR16 forest (%.0f %%); written to %s; %.1f min",
+                format(n_out, big.mark = ","), format(n_in, big.mark = ","), 100 * n_out / n_in,
+                tif_out, as.numeric(difftime(Sys.time(), t_start, units = "mins"))))
+```
+
+</details>
+
+Of the 18.1 million cells with predictions, 12.9 million (71 %) are in
+SR16 forest. A cell on the edge of a forest is kept or dropped as a
+whole, so the forest edge follows the 50 m grid.
+
 ## 4. Map technical specifications
 
-The management-unit files are in `data/derived/management/delivery/`.
-All use ETRS89 / UTM zone 33N (EPSG:25833) and ASCII file and field
-names.
+### 4.1 Delivery to Dataleveranser
+
+The data are delivered to Miljødirektoratet’s Dataleveranser, following
+its *Leveranseinstruks geografiske data* (v2.0.1, 2025). The delivery
+files are made by `code/8_delivery_gpkg.R` (`pixi run delivery`) in
+`data/derived/management/delivery/dataleveranse/`. There are two
+datasets, each in its own folder:
+
+<div id="tbl-dataleveranse">
+
+Table 6: Datasets delivered to Dataleveranser. Both use ETRS89 / UTM
+zone 33N (EPSG:25833). `pollinator_skjoetselsenheter` is a temporary
+resource title.
+
+<div class="cell-output-display">
+
+| Folder | File | Content |
+|:---|:---|:---|
+| pollinator_skjoetselsenheter_soeroestlandet_gpkg | pollinator_skjoetselsenheter_soeroestlandet_20261210_25833.gpkg | The management units (layer `management_units`, <a href="#tbl-unit-fields" class="quarto-xref">Table 8</a>), with a QGIS style for priority stored in the GeoPackage (same colours as the web map). Norwegian letters in text values are replaced (æ = ae, ø = oe, å = aa). |
+|  | pollinator_skjoetselsenheter_soeroestlandet_20261210_25833.sld | The same style as an SLD file. |
+| bieprediksjoner_soeroestlandet_geotiff | bieprediksjoner_soeroestlandet_20261210_25833.tif | Bee predictions for all SR16 forest (section 3.5): the five bands of *Predicted management effects* (<a href="#tbl-mgmt" class="quarto-xref">Table 2</a>), 50 m cells, Cloud Optimized GeoTIFF. |
+|  | bieprediksjoner_soeroestlandet_20261210_25833\_<band>.qml / .sld | One style per band: viridis from dark purple (lowest) to yellow (highest). The ramp runs between rounded 2nd and 98th percentiles of the forest cells (0 to 10 species for the three richness bands, which share a scale; -2 to 1.5 for `d_cutremove_vs_cut`; -1 to 5 for `d_cutremove_vs_control`). Values outside get the end colours. |
+
+</div>
+
+</div>
+
+The scripts are delivered through this GitHub repository, the map
+project is the web map, and the report is delivered as a PDF.
+
+### 4.2 Working files
+
+The working files of the management-unit workflow are in
+`data/derived/management/delivery/`. All use ETRS89 / UTM zone 33N
+(EPSG:25833) and ASCII file and field names.
 
 <div id="tbl-delivery">
 
-Table 6: Delivered files.
+Table 7: Delivered files.
 
 <div class="cell-output-display">
 
@@ -1108,7 +1230,7 @@ Table 6: Delivered files.
 | PolliNVE_management_effects_masked.tif | The five bands of *Predicted management effects*, 50 m cells, kept only where a cell touches a management unit. |
 | PolliNVE_corridor_line_lookup.csv | Every NVE line segment: corridor ID, role (single, reference or covered) and applied clearing width. |
 | PolliNVE_clearing_width_lookup.csv | Clearing width for each voltage (section 2.4). |
-| PolliNVE_review.csv | Spans, masts and units that need checking (<a href="#tbl-review" class="quarto-xref">Table 10</a>). |
+| PolliNVE_review.csv | Spans, masts and units that need checking (<a href="#tbl-review" class="quarto-xref">Table 11</a>). |
 | PolliNVE_methods_note.md | Short methods note. |
 
 </div>
@@ -1117,7 +1239,7 @@ Table 6: Delivered files.
 
 <div id="tbl-unit-fields">
 
-Table 7: Fields in the `management_units` layer.
+Table 8: Fields in the `management_units` layer.
 
 <div class="cell-output-display">
 
@@ -1144,14 +1266,14 @@ Table 7: Fields in the `management_units` layer.
 
 </div>
 
-<a href="#tbl-mgmt-summary" class="quarto-xref">Table 8</a> gives the
+<a href="#tbl-mgmt-summary" class="quarto-xref">Table 9</a> gives the
 key figures of the run. The overlapping unit pairs are rounding slivers
 where neighbouring spans meet (each less than 0.000001 m²), not real
 overlaps.
 
 <div id="tbl-mgmt-summary">
 
-Table 8: Key figures of the management-unit workflow.
+Table 9: Key figures of the management-unit workflow.
 
 <div class="cell-output-display">
 
@@ -1189,7 +1311,7 @@ Table 8: Key figures of the management-unit workflow.
 
 <div id="tbl-mgmt-class">
 
-Table 9: Management units by voltage class, with the median over the
+Table 10: Management units by voltage class, with the median over the
 units of each unit’s median predicted species richness (control and cut
 with dead wood removed) and gain.
 
@@ -1209,7 +1331,7 @@ with dead wood removed) and gain.
 
 <div id="tbl-review">
 
-Table 10: Items listed for review in `PolliNVE_review.csv`.
+Table 11: Items listed for review in `PolliNVE_review.csv`.
 
 <div class="cell-output-display">
 
@@ -1228,7 +1350,7 @@ Table 10: Items listed for review in `PolliNVE_review.csv`.
 
 </div>
 
-### 4.1 Management priority (provisional)
+### 4.3 Management priority (provisional)
 
 The priority of each unit is set by `d_cutremove_vs_cut_median`: the
 median predicted gain in bee species richness from cutting *and*
@@ -1288,14 +1410,14 @@ management effects.
 
 </div>
 
-<a href="#tbl-priority-sens" class="quarto-xref">Table 11</a> shows how
+<a href="#tbl-priority-sens" class="quarto-xref">Table 12</a> shows how
 the classes change with other thresholds. A threshold applied to the
 75th percentile (`d_cutremove_vs_cut_p75`) instead of the median picks
 out units where at least a quarter of the unit is predicted to gain.
 
 <div id="tbl-priority-sens">
 
-Table 11: Share of management-unit area (%) in each priority class for
+Table 12: Share of management-unit area (%) in each priority class for
 alternative thresholds. Units with no raster value (1.7 % of the area)
 are left out of the shares.
 
@@ -1362,7 +1484,7 @@ removing the cut wood give an additional benefit for wild bees, compared
 with leaving it on the ground?* The answer for each management unit is
 the predicted difference *cut and remove* minus *cut*
 (`d_cutremove_vs_cut_median`, from the `CutRemoveVsCut` band). This
-difference sets the priority (section 4.1):
+difference sets the priority (section 4.3):
 
 - **High priority**: removing the cut wood is predicted to give at least
   one extra bee species.

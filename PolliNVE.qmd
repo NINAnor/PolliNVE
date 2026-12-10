@@ -186,7 +186,7 @@ The raster comes from Sydenham, Moe & Eldegard ([2020](https://www.sciencedirect
 
 Section 5 describes the three treatments and how this project uses them.
 
-Removing the debris gave the largest increase in bee species richness (Sydenham et al. [2016](https://doi.org/10.1002/ece3.1963), 2020), but only where the vegetation is dominated by forbs, on productive soils at low elevation. Where the vegetation is dominated by dwarf shrubs (poor soils, higher elevation), the gain was small or absent. The plant community (the first axis of an NMDS ordination, from dwarf-shrub to forb dominated) was predicted for every 50 m cell from elevation, terrain ruggedness, site productivity (AR50), climate, tree cover and wetlands in the surroundings, and the width of the clearing. Combined with the experiment, this gives the predicted bee species richness under each regime, and the difference between them, for every cell (@tbl-mgmt). The difference *cut and remove* minus *cut* (`CutRemoveVsCut`) is the expected gain from removing the debris after the normal clearing, and is used here to set the management priority (section 4.1). The predictions apply to powerline clearings in forest in this region, and are based on a limited number of experimental sites.
+Removing the debris gave the largest increase in bee species richness (Sydenham et al. [2016](https://doi.org/10.1002/ece3.1963), 2020), but only where the vegetation is dominated by forbs, on productive soils at low elevation. Where the vegetation is dominated by dwarf shrubs (poor soils, higher elevation), the gain was small or absent. The plant community (the first axis of an NMDS ordination, from dwarf-shrub to forb dominated) was predicted for every 50 m cell from elevation, terrain ruggedness, site productivity (AR50), climate, tree cover and wetlands in the surroundings, and the width of the clearing. Combined with the experiment, this gives the predicted bee species richness under each regime, and the difference between them, for every cell (@tbl-mgmt). The difference *cut and remove* minus *cut* (`CutRemoveVsCut`) is the expected gain from removing the debris after the normal clearing, and is used here to set the management priority (section 4.3). The predictions apply to powerline clearings in forest in this region, and are based on a limited number of experimental sites.
 
 ```{r tbl-mgmt}
 #| tbl-cap: 'Bands in *Predicted management effects.tif* (Sydenham et al. 2020). Values are predicted numbers of wild bee species.'
@@ -506,9 +506,51 @@ pixi run management   # code/3_spans.R, 4_forest_units.R, 5_raster_summary.R, 6_
 #| code-fold: true
 ```
 
+### 3.5 Bee predictions for all forest
+
+The predicted management effects are also delivered as a raster for all forest in the study area, not only the powerline clearings. This shows the predicted gain wherever a clearing might be made in future, and lets users summarise the predictions over their own areas. The values are predictions for a powerline clearing at that place, not for the forest as it stands (section 2.3). The raster is made by `code/9_raster_forest.R` (`pixi run raster-forest`, about one hour).
+
+**1. Burn SR16 onto the raster grid.** The SR16 forest polygons (the same source as step 7 in section 3.4) are read in 20 km tiles with a spatial filter, because SR16 holds about 17 million polygons nationally and reading them all at once runs out of memory. Each tile is burnt onto the 50 m grid of *Predicted management effects*. A cell counts as forest if its centre lies inside an SR16 polygon.
+
+```{r forest-grid}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+**2. Clip and write.** All five bands (@tbl-mgmt) are set to NA outside forest. The values in forest are unchanged, and the grid is not resampled. As in section 3.4, the raster is relabelled from WGS 84 / UTM 33N to ETRS89 / UTM 33N (EPSG:25833). It is written as a Cloud Optimized GeoTIFF with DEFLATE compression and internal overviews.
+
+```{r clip-to-forest}
+#| eval: false
+#| echo: true
+#| code-fold: true
+```
+
+Of the 18.1 million cells with predictions, 12.9 million (71 %) are in SR16 forest. A cell on the edge of a forest is kept or dropped as a whole, so the forest edge follows the 50 m grid.
+
 ## 4. Map technical specifications
 
-The management-unit files are in `data/derived/management/delivery/`. All use ETRS89 / UTM zone 33N (EPSG:25833) and ASCII file and field names.
+### 4.1 Delivery to Dataleveranser
+
+The data are delivered to Miljødirektoratet's Dataleveranser, following its *Leveranseinstruks geografiske data* (v2.0.1, 2025). The delivery files are made by `code/8_delivery_gpkg.R` (`pixi run delivery`) in `data/derived/management/delivery/dataleveranse/`. There are two datasets, each in its own folder:
+
+```{r tbl-dataleveranse}
+#| tbl-cap: 'Datasets delivered to Dataleveranser. Both use ETRS89 / UTM zone 33N (EPSG:25833). `pollinator_skjoetselsenheter` is a temporary resource title.'
+#| code-summary: 'Code for table.'
+tribble(
+  ~Folder, ~File, ~Content,
+  "pollinator_skjoetselsenheter_soeroestlandet_gpkg", "pollinator_skjoetselsenheter_soeroestlandet_20261210_25833.gpkg", "The management units (layer `management_units`, @tbl-unit-fields), with a QGIS style for priority stored in the GeoPackage (same colours as the web map). Norwegian letters in text values are replaced (æ = ae, ø = oe, å = aa).",
+  "", "pollinator_skjoetselsenheter_soeroestlandet_20261210_25833.sld", "The same style as an SLD file.",
+  "bieprediksjoner_soeroestlandet_geotiff", "bieprediksjoner_soeroestlandet_20261210_25833.tif", "Bee predictions for all SR16 forest (section 3.5): the five bands of *Predicted management effects* (@tbl-mgmt), 50 m cells, Cloud Optimized GeoTIFF.",
+  "", "bieprediksjoner_soeroestlandet_20261210_25833_<band>.qml / .sld", "One style per band: viridis from dark purple (lowest) to yellow (highest). The ramp runs between rounded 2nd and 98th percentiles of the forest cells (0 to 10 species for the three richness bands, which share a scale; -2 to 1.5 for `d_cutremove_vs_cut`; -1 to 5 for `d_cutremove_vs_control`). Values outside get the end colours."
+) |> kable()
+```
+
+The scripts are delivered through this GitHub repository, the map project is the web map, and the report is delivered as a PDF.
+
+### 4.2 Working files
+
+The working files of the management-unit workflow are in `data/derived/management/delivery/`. All use ETRS89 / UTM zone 33N (EPSG:25833) and ASCII file and field names.
 
 ```{r tbl-delivery}
 #| tbl-cap: 'Delivered files.'
@@ -576,7 +618,7 @@ read_csv(file.path(dir_tables, "management_review_counts.csv"), show_col_types =
   rename(Issue = issue, N = n) |> mutate(N = fmt(N)) |> kable(align = "lr")
 ```
 
-### 4.1 Management priority (provisional)
+### 4.3 Management priority (provisional)
 
 The priority of each unit is set by `d_cutremove_vs_cut_median`: the median predicted gain in bee species richness from cutting *and* removing the woody debris, compared with the standard clearing where the cut material is left on the ground (section 2.3). Below 0 is **low** priority (removal is not predicted to help), 0 to below 1 is **medium**, and 1 or more is **high** (at least one more species predicted). Units smaller than `r frag_min_m2` m² were first dropped (value below 1 or missing) or merged into the nearest unit of the same span (value 1 or more).
 
@@ -725,7 +767,7 @@ Clearing forest for powerlines has environmental costs. The clearings fragment t
 
 **Why it does not help everywhere.** The experiment (Sydenham et al. 2016, 2020) showed that removing the cut wood gave the most bee species where the clearing is dominated by flowering herbs, on productive soils at low elevation. Where the field layer is dominated by dwarf shrubs such as heather and bilberry (poor soils, higher elevation), removing the wood gave little or no gain. Because these conditions can be predicted from maps, Sydenham et al. (2020) predicted the effect of each treatment for every 50 m cell in the region (section 2.3).
 
-**What this project identifies.** The question here is not whether forest should be cleared, nor whether an existing clearing should be maintained, since it will be cut anyway. The question is: *where does removing the cut wood give an additional benefit for wild bees, compared with leaving it on the ground?* The answer for each management unit is the predicted difference *cut and remove* minus *cut* (`d_cutremove_vs_cut_median`, from the `CutRemoveVsCut` band). This difference sets the priority (section 4.1):
+**What this project identifies.** The question here is not whether forest should be cleared, nor whether an existing clearing should be maintained, since it will be cut anyway. The question is: *where does removing the cut wood give an additional benefit for wild bees, compared with leaving it on the ground?* The answer for each management unit is the predicted difference *cut and remove* minus *cut* (`d_cutremove_vs_cut_median`, from the `CutRemoveVsCut` band). This difference sets the priority (section 4.3):
 
 - **High priority**: removing the cut wood is predicted to give at least one extra bee species.
 - **Medium priority**: a small predicted gain (0 to 1 species).

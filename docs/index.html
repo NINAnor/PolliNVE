@@ -15,7 +15,7 @@
   :root {
     --paper: #fbf7ee; --paper2: #f4ecdb; --ink: #3d3a35; --ink2: #6b665c; --line: #e4dccb;
     --green: #3f6b52; --sage: #8fb58a; --honey: #e0953a;
-    --low: #e9cf7d; --med: #e0953a; --high: #b4462b; --none: #b9b5ab;
+    --low: #fbe38a; --med: #ec7c3a; --high: #a84cb5; --none: #b9b5ab;
     --shadow: 0 6px 24px rgba(61, 58, 53, .16), 0 1px 3px rgba(61, 58, 53, .12);
   }
   * { box-sizing: border-box; }
@@ -167,7 +167,7 @@ const protocol = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
 const data = (f) => "pmtiles://" + new URL("tiles/" + f, window.location.href).href;
 
-const C = { low: "#e9cf7d", med: "#e0953a", high: "#b4462b", none: "#b9b5ab", ink: "#3d3a35" };
+const C = { low: "#fbe38a", med: "#ec7c3a", high: "#a84cb5", none: "#b9b5ab", ink: "#3d3a35" };
 const prioColor = ["match", ["get", "priority"], "High", C.high, "Medium", C.med, "Low", C.low, C.none];
 const PRIO_NB = { High: "Høy", Medium: "Middels", Low: "Lav" };
 
@@ -218,7 +218,7 @@ const style = {
   ]
 };
 
-const map = new maplibregl.Map({ container: "map", style, center: [10.1, 59.75], zoom: 7.6, minZoom: 6, maxZoom: 18.5,
+const map = new maplibregl.Map({ container: "map", style, center: [10.47, 59.92], zoom: 11.5, minZoom: 6, maxZoom: 18.5,
   attributionControl: { compact: true }, hash: true, locale: {
     "NavigationControl.ZoomIn": "Zoom inn", "NavigationControl.ZoomOut": "Zoom ut",
     "NavigationControl.ResetBearing": "Tilbakestill retning mot nord",
@@ -293,7 +293,7 @@ function unitHtml(p) {
   const gainTxt = (g === null || g === undefined) ? "Ingen prediksjon for denne enheten." :
     (g >= 0 ? `Å fjerne hogstavfallet ventes å gi <b>${fmt(g, 1)} flere</b> biearter enn vanlig rydding der virket blir liggende.` :
               `Å fjerne hogstavfallet ventes <b>ikke</b> å gi flere biearter her (${fmt(g, 1)} arter).`);
-  return `<h3>Skjøtselsenhet</h3><span class="badge" style="background:${col};color:${p.priority === "Low" ? C.ink : "#fff"}">${txt}</span>
+  return `<h3>Skjøtselsenhet</h3><span class="badge" style="background:${col};color:${p.priority === "High" ? "#fff" : C.ink}">${txt}</span>
     <div class="bees"><div><b>${fmt(p.sr_uncut, 1)}</b><span>biearter<br>uhogd</span></div>
     <div><b>${fmt(p.sr_cut, 1)}</b><span>biearter<br>hogd, virket ligger</span></div>
     <div><b>${fmt(p.sr_cutremove, 1)}</b><span>biearter<br>hogd og fjernet</span></div></div>

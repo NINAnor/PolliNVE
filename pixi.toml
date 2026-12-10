@@ -39,5 +39,7 @@ clip-nve   = "Rscript code/0_clip_nve_aoi.R"   # clipped copies of the 27 Nov 20
 management = "Rscript code/run_management.R"   # management units from the 27 Nov 2026 NVE data (EPSG:25833)
 render     = "quarto render PolliNVE.qmd"
 webmap     = "Rscript code/7_webmap_tiles.R"   # PMTiles for the map viewer in docs/ (GitHub Pages)
+delivery   = "Rscript code/8_delivery_gpkg.R"  # GeoPackage for NINA Dataleveranser (ASCII text, styled, EPSG:25833)
+raster-forest = "Rscript code/9_raster_forest.R"   # predicted effects clipped to SR16 forest, as COG (EPSG:25833)
 report     = { cmd = "quarto render PolliNVE_report.qmd", cwd = "word" }   # Word report (word/reference.docx: see word/make_reference.py)
 rapport    = { cmd = "quarto render PolliNVE_rapport.qmd", cwd = "word" }  # Norwegian Word report (illustrations: REPORT_LANG=nb Rscript word/illustrations.R)
