@@ -539,10 +539,35 @@ The data are delivered to Miljødirektoratet's Dataleveranser, following its *Le
 #| code-summary: 'Code for table.'
 tribble(
   ~Folder, ~File, ~Content,
-  "pollinator_skjoetselsenheter_soeroestlandet_gpkg", "pollinator_skjoetselsenheter_soeroestlandet_20261210_25833.gpkg", "The management units (layer `management_units`, @tbl-unit-fields), with a QGIS style for priority stored in the GeoPackage (same colours as the web map). Norwegian letters in text values are replaced (æ = ae, ø = oe, å = aa).",
+  "pollinator_skjoetselsenheter_soeroestlandet_gpkg", "pollinator_skjoetselsenheter_soeroestlandet_20261210_25833.gpkg", "The management units (layer `skjoetselsenheter`), with 20 fields with Norwegian names (@tbl-delivery-fields), a table `feltbeskrivelse` that describes each field in Norwegian, and a QGIS style for `prioritet` stored in the GeoPackage (same colours as the web map). Norwegian letters in text values are replaced (æ = ae, ø = oe, å = aa).",
   "", "pollinator_skjoetselsenheter_soeroestlandet_20261210_25833.sld", "The same style as an SLD file.",
   "bieprediksjoner_soeroestlandet_geotiff", "bieprediksjoner_soeroestlandet_20261210_25833.tif", "Bee predictions for all SR16 forest (section 3.5): the five bands of *Predicted management effects* (@tbl-mgmt), 50 m cells, Cloud Optimized GeoTIFF.",
   "", "bieprediksjoner_soeroestlandet_20261210_25833_<band>.qml / .sld", "One style per band: viridis from dark purple (lowest) to yellow (highest). The ramp runs between rounded 2nd and 98th percentiles of the forest cells (0 to 10 species for the three richness bands, which share a scale; -2 to 1.5 for `d_cutremove_vs_cut`; -1 to 5 for `d_cutremove_vs_control`). Values outside get the end colours."
+) |> kable()
+```
+
+```{r tbl-delivery-fields}
+#| tbl-cap: 'Fields in the delivered layer `skjoetselsenheter`. NVE''s own field names are kept as they are.'
+#| code-summary: 'Code for table.'
+tribble(
+  ~Field, ~Content,
+  "enhet_id", "ID of the management unit.",
+  "spenn_id", "ID of the span (mast to mast). Units in the same span share it.",
+  "kraftgate_id", "ID of the corridor: `P` for a shared corridor of parallel lines, `S` for a single line.",
+  "lokalID", "NVE ID of the line segment (the reference line in a shared corridor).",
+  "spenningkV", "Voltage (kV).",
+  "spenningsklasse", "Voltage class used for the clearing width.",
+  "rolle", "`Enkel ledning` (one line) or `Parallelle ledninger` (lines sharing a corridor).",
+  "ryddebredde_m", "Total clearing width applied (m).",
+  "eier, eierOrgnr", "Owner of the line and its organisation number (NVE).",
+  "nettnivaa, nveNettniv", "Grid level (NVE).",
+  "ledningsnavn", "Name of the line (NVE).",
+  "antall_ledninger", "Number of lines in the corridor.",
+  "eiere_alle, nveNettniv_alle", "Owners and grid levels of all lines in a shared corridor, separated by `;`.",
+  "areal_m2", "Area of the unit (m²).",
+  "biearter_hogd_fjernet_median", "Median predicted number of bee species after cutting and removing the wood (`BeeSRcutANDremove`).",
+  "gevinst_fjerning_median", "Median predicted gain in bee species from removing the wood, compared with normal cutting (`CutRemoveVsCut`). The basis of the priority.",
+  "prioritet", "Priority for removing the wood, from `gevinst_fjerning_median`: Hoey (1 or more), Middels (0 to 1), Lav (below 0) or Ingen prediksjon (no raster values) (section 4.3)."
 ) |> kable()
 ```
 

@@ -28,13 +28,62 @@ dir_out <- file.path(dir_mgmt, "delivery", "dataleveranse",
 dir.create(dir_out, recursive = TRUE, showWarnings = FALSE)
 gpkg_in  <- file.path(dir_mgmt, "delivery", "PolliNVE_management_units.gpkg")
 gpkg_out <- file.path(dir_out, paste0(base_name, ".gpkg"))
-layer    <- "management_units"
+layer_in <- "management_units"
+layer    <- "skjoetselsenheter"
 
 ## ---- ascii-values ----
 no_letters <- c("æ" = "ae", "ø" = "oe", "å" = "aa", "Æ" = "AE", "Ø" = "OE", "Å" = "AA",
-                "–" = "-", "—" = "-")
-units <- st_read(gpkg_in, layer, quiet = TRUE) |>
+                "é" = "e", "–" = "-", "—" = "-")
+units <- st_read(gpkg_in, layer_in, quiet = TRUE) |>
   mutate(across(where(is.character), \(x) str_replace_all(x, no_letters)))
+
+## ---- delivery-fields ----
+# Fewer fields, Norwegian names. NVE's own field names (lokalID, eier, eierOrgnr, nettnivaa,
+# nveNettniv, spenningkV) are kept. Left out: mast IDs and positions, span_resolved, n_parts,
+# grid_level (an English copy of nettnivaa), raster coverage and cell counts, and all raster
+# statistics except two medians: bee species after cutting and removing the wood, and the
+# gain from removing the wood (the basis of the priority). Values of rolle and prioritet
+# are translated.
+prio_nb <- c(High = "Hoey", Medium = "Middels", Low = "Lav", "No raster value" = "Ingen prediksjon")
+rolle_nb <- c(single = "Enkel ledning", reference = "Parallelle ledninger")
+units <- units |>
+  select(enhet_id = polygon_id, spenn_id = span_id, kraftgate_id = corridor_id, lokalID,
+         spenningkV = kV, spenningsklasse = kv_class, rolle = role, ryddebredde_m = applied_width_m,
+         eier, eierOrgnr, nettnivaa, nveNettniv, ledningsnavn = line_name,
+         antall_ledninger = n_lines, eiere_alle = eier_all, nveNettniv_alle = nveNettniv_all,
+         areal_m2 = area_m2, biearter_hogd_fjernet_median = cut_remove_median,
+         gevinst_fjerning_median = d_cutremove_vs_cut_median, prioritet = priority) |>
+  mutate(rolle = unname(rolle_nb[rolle]), prioritet = unname(prio_nb[prioritet]))
+stopifnot(!anyNA(units$rolle), !anyNA(units$prioritet))
+
+## ---- field-descriptions ----
+# a table in the GeoPackage that explains every field (in Norwegian, æ/ø/å replaced)
+feltbeskrivelse <- tribble(
+  ~felt, ~beskrivelse,
+  "enhet_id", "ID for skjøtselsenheten.",
+  "spenn_id", "ID for spennet (fra mast til mast). Enheter i samme spenn har samme spenn_id.",
+  "kraftgate_id", "ID for kraftgata: P = felles kraftgate med parallelle ledninger, S = enkel ledning.",
+  "lokalID", "NVEs ID for ledningssegmentet (referanseledningen der flere ledninger går parallelt).",
+  "spenningkV", "Spenning i kV (NVE).",
+  "spenningsklasse", "Spenningsklassen som ryddebredden er satt etter.",
+  "rolle", "Enkel ledning, eller parallelle ledninger som deler én kraftgate.",
+  "ryddebredde_m", "Samlet bredde på kraftgata som er brukt (m). Der ledninger med ulik spenning går parallelt, gjelder den bredeste.",
+  "eier", "Eier av ledningen (NVE).",
+  "eierOrgnr", "Organisasjonsnummeret til eieren (NVE).",
+  "nettnivaa", "Nettnivå (NVE).",
+  "nveNettniv", "Nettnivå som kode (NVE).",
+  "ledningsnavn", "Navnet på ledningen (NVE).",
+  "antall_ledninger", "Antall ledninger i kraftgata.",
+  "eiere_alle", "Eierne av alle ledningene i en felles kraftgate, skilt med semikolon.",
+  "nveNettniv_alle", "Nettnivå (kode) for alle ledningene i en felles kraftgate, skilt med semikolon.",
+  "areal_m2", "Arealet av enheten (m2).",
+  "biearter_hogd_fjernet_median", "Median av predikert antall biearter i enheten etter hogst og fjerning av hogstavfallet (Sydenham mfl. 2020). Ruter på 50 x 50 m, vektet etter hvor stor del av ruta som ligger i enheten.",
+  "gevinst_fjerning_median", "Median av predikert gevinst i antall biearter ved å fjerne hogstavfallet, sammenlignet med vanlig hogst der virket blir liggende (Sydenham mfl. 2020). Grunnlaget for prioritet.",
+  "prioritet", "Prioritet for å fjerne hogstavfallet, etter gevinst_fjerning_median: Hoey (1 eller mer), Middels (0 til 1), Lav (under 0), Ingen prediksjon (enheten mangler rasterverdier). Grensene er foreløpige."
+) |>
+  mutate(beskrivelse = str_replace_all(beskrivelse, no_letters))
+stopifnot(setequal(feltbeskrivelse$felt, setdiff(names(units), attr(units, "sf_column"))),
+          !any(grepl("[^ -~]", feltbeskrivelse$beskrivelse)))
 
 non_ascii <- st_drop_geometry(units) |>
   select(where(is.character)) |>
@@ -44,9 +93,9 @@ stopifnot(all(non_ascii == 0), !any(grepl("[^ -~]", names(units))),
 
 ## ---- layer-style ----
 # Same colours as the web map: C = { low, med, high, none } in docs/index.html
-prio_cols <- c(High = "#a84cb5", Medium = "#ec7c3a", Low = "#fbe38a", "No raster value" = "#b9b5ab")
-prio_lab  <- c(High = "High priority", Medium = "Medium priority", Low = "Low priority",
-               "No raster value" = "No prediction")
+prio_cols <- c(Hoey = "#a84cb5", Middels = "#ec7c3a", Lav = "#fbe38a", "Ingen prediksjon" = "#b9b5ab")
+prio_lab  <- c(Hoey = "Høy prioritet", Middels = "Middels prioritet", Lav = "Lav prioritet",
+               "Ingen prediksjon" = "Ingen prediksjon")
 rgba <- \(hex, a = 255) paste(c(col2rgb(hex), a), collapse = ",")
 
 qml_symbol <- function(i, hex) sprintf('
@@ -78,7 +127,7 @@ qml_symbol <- function(i, hex) sprintf('
 
 qml <- paste0(
   '<!DOCTYPE qgis PUBLIC \'http://mrcc.com/qgis.dtd\' \'SYSTEM\'>\n<qgis version="3.34" styleCategories="Symbology">\n',
-  '  <renderer-v2 type="categorizedSymbol" attr="priority" symbollevels="0" enableorderby="0" forceraster="0">\n',
+  '  <renderer-v2 type="categorizedSymbol" attr="prioritet" symbollevels="0" enableorderby="0" forceraster="0">\n',
   '    <categories>\n',
   paste(sprintf('      <category value="%s" label="%s" symbol="%d" render="true"/>',
                 names(prio_cols), prio_lab, seq_along(prio_cols) - 1), collapse = "\n"),
@@ -89,7 +138,7 @@ qml <- paste0(
 sld_rule <- \(val, lab, hex) sprintf('
         <se:Rule>
           <se:Name>%s</se:Name>
-          <ogc:Filter><ogc:PropertyIsEqualTo><ogc:PropertyName>priority</ogc:PropertyName><ogc:Literal>%s</ogc:Literal></ogc:PropertyIsEqualTo></ogc:Filter>
+          <ogc:Filter><ogc:PropertyIsEqualTo><ogc:PropertyName>prioritet</ogc:PropertyName><ogc:Literal>%s</ogc:Literal></ogc:PropertyIsEqualTo></ogc:Filter>
           <se:PolygonSymbolizer>
             <se:Stroke><se:SvgParameter name="stroke">#28241e</se:SvgParameter><se:SvgParameter name="stroke-opacity">0.45</se:SvgParameter><se:SvgParameter name="stroke-width">4</se:SvgParameter><se:SvgParameter name="stroke-linejoin">round</se:SvgParameter></se:Stroke>
           </se:PolygonSymbolizer>
@@ -101,14 +150,14 @@ sld_rule <- \(val, lab, hex) sprintf('
 sld <- paste0(
   '<?xml version="1.0" encoding="UTF-8"?>\n<StyledLayerDescriptor version="1.1.0" xmlns="http://www.opengis.net/sld" ',
   'xmlns:se="http://www.opengis.net/se" xmlns:ogc="http://www.opengis.net/ogc">\n',
-  '  <NamedLayer><se:Name>', layer, '</se:Name>\n    <UserStyle><se:Name>priority</se:Name>\n      <se:FeatureTypeStyle>',
+  '  <NamedLayer><se:Name>', layer, '</se:Name>\n    <UserStyle><se:Name>prioritet</se:Name>\n      <se:FeatureTypeStyle>',
   paste(pmap_chr(list(names(prio_cols), prio_lab, prio_cols), sld_rule), collapse = ""),
   '\n      </se:FeatureTypeStyle>\n    </UserStyle>\n  </NamedLayer>\n</StyledLayerDescriptor>\n')
 
 layer_styles <- data.frame(
   f_table_catalog = "", f_table_schema = "", f_table_name = layer, f_geometry_column = "geom",
-  styleName = "priority", styleQML = qml, styleSLD = sld, useAsDefault = TRUE,
-  description = "Priority for removing logging residue (same colours as the PolliNVE web map)",
+  styleName = "prioritet", styleQML = qml, styleSLD = sld, useAsDefault = TRUE,
+  description = "Prioritet for aa fjerne hogstavfallet (samme farger som kartinnsynet PolliNVE)",
   owner = "", ui = NA_character_, update_time = format(Sys.time(), "%Y-%m-%dT%H:%M:%S")
 )
 
@@ -118,6 +167,7 @@ tmp <- file.path(tempdir(), basename(gpkg_out))
 if (file.exists(tmp)) unlink(tmp)
 st_write(units, tmp, layer = layer, quiet = TRUE)
 st_write(layer_styles, tmp, layer = "layer_styles", append = TRUE, quiet = TRUE)
+st_write(feltbeskrivelse, tmp, layer = "feltbeskrivelse", append = TRUE, quiet = TRUE)
 file.copy(tmp, gpkg_out, overwrite = TRUE)
 writeLines(sld, file.path(dir_out, paste0(base_name, ".sld")))   # style also as a file, for other tools
 
