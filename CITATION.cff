@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use this code or its results, please cite it as below, together with the bee prediction models of Sydenham, Moe & Eldegard (2020)."
+title: "PolliNVE: map layers for wild-bee-friendly management of powerline clearings in south-eastern Norway"
+type: software
+authors:
+  - family-names: Nowell
+    given-names: Megan S.
+    affiliation: "Norsk institutt for naturforskning (NINA)"
+  - family-names: Sydenham
+    given-names: Markus A. K.
+    affiliation: "Norsk institutt for naturforskning (NINA)"
+  - name: "Norsk institutt for naturforskning (NINA)"
+repository-code: "https://github.com/NINAnor/PolliNVE"
+url: "https://ninanor.github.io/PolliNVE/"
+license: CC-BY-NC-4.0
+date-released: "2026-12-11"
+references:
+  - type: report
+    title: "Tilgjengeliggjøring og dokumentering av kartlag for villbie-vennlig skjøtsel i kraftgater på Sørøstlandet"
+    authors:
+      - family-names: Nowell
+        given-names: Megan S.
+      - family-names: Sydenham
+        given-names: Markus A. K.
+    institution:
+      name: "Norsk institutt for naturforskning (NINA)"
+    collection-title: "NINA Prosjektnotat"
+    number: "819"
+    year: 2026
+  - type: article
+    title: "When context matters: Spatial prediction models of environmental conditions can identify target areas for wild bee habitat management interventions"
+    authors:
+      - family-names: Sydenham
+        given-names: Markus A. K.
+      - family-names: Moe
+        given-names: Stein R.
+      - family-names: Eldegard
+        given-names: Katrine
+    journal: "Landscape and Urban Planning"
+    volume: 193
+    start: 103673
+    year: 2020
+    doi: "10.1016/j.landurbplan.2019.103673"

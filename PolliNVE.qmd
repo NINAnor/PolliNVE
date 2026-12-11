@@ -430,6 +430,8 @@ Sections 3.1–3.3 describe the clearing area. For the management maps, the clea
 pixi run management   # code/3_spans.R, 4_forest_units.R, 5_raster_summary.R, 6_management_summary.R
 ```
 
+SR16 is not included in the repository. Point to your own copy of the SR16 file geodatabase with `SR16_GDB=/path/to/sr16.gdb` in a `.Renviron` file in the project folder (git-ignored), or place it at `data/sr16.gdb`.
+
 **1. Inputs and checks.** The lines are joined to the clearing width lookup (section 2.4). The lookup gives both the total width and the buffer per side, and the script checks that one is half the other. Lines with no voltage, or a voltage not in the lookup, are excluded and listed for review.
 
 ```{r read-inputs}
@@ -846,3 +848,14 @@ The difference *cut and remove* minus *uncut* (`CutRemoveVsUnCut`) is also in th
 - Many units are narrower than one 50 m raster cell, so their statistics are mostly based on cells that also cover the surrounding land.
 - The priority thresholds (0 and 1 for `d_cutremove_vs_cut_median`) are provisional. The value is a median over 50 m cells, many of which extend beyond the corridor.
 - Units under `r frag_min_m2` m² were dropped when their value was below 1 or missing. Where the value was 1 or more, they were merged into the nearest unit of the same span (or, for very short spans with no larger unit, into a touching unit of a neighbouring span on the same line where possible), whose value was then recalculated, so the fragment's own high value may be diluted.
+
+## 9. Licence and citation
+
+The code, documentation and figures in this repository are © 2026 Norsk institutt for naturforskning (NINA) and Norges vassdrags- og energidirektorat (NVE), who commissioned the work. They are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (see [`LICENSE`](LICENSE)): they may be shared and adapted for non-commercial purposes, with credit. Commercial use is not allowed. Third-party data (NVE Kraftnett, NIBIO SR16, Kartverket and OpenStreetMap map tiles) keep their own licences.
+
+If you use this work, please cite both the analysis and the bee prediction models it is built on:
+
+- Nowell, M.S. & Sydenham, M.A.K. 2026. Tilgjengeliggjøring og dokumentering av kartlag for villbie-vennlig skjøtsel i kraftgater på Sørøstlandet. NINA Prosjektnotat 819. Norsk institutt for naturforskning (NINA). Code: <https://github.com/NINAnor/PolliNVE>
+- Sydenham, M.A.K., Moe, S.R. & Eldegard, K. 2020. When context matters: Spatial prediction models of environmental conditions can identify target areas for wild bee habitat management interventions. *Landscape and Urban Planning* 193: 103673. <https://doi.org/10.1016/j.landurbplan.2019.103673>
+
+GitHub's "Cite this repository" button gives the same references from [`CITATION.cff`](CITATION.cff).

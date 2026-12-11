@@ -129,7 +129,8 @@ path_lines_2711 <- file.path(dir_nve_2711, "Kraftnett_Kraftlinje.shp")
 path_masts_2711 <- file.path(dir_nve_2711, "Kraftnett_Mast.shp")
 path_width_lookup <- here("data", "clearing_width_lookup.csv")
 # Forest: Skogressurskart SR16 (NIBIO), vector version, ETRS89 / UTM 33N
-path_sr16  <- "/data/R/GeoSpatialData/LandCover/Norway_ForestResources_SR16_NIBIO/Original/Skogressurskart SR16/0000_25833_sr16_gdb/0000_25833_sr16_gdb.gdb"
+# the location is machine-specific: set SR16_GDB in .Renviron (git-ignored), otherwise data/sr16.gdb
+path_sr16  <- Sys.getenv("SR16_GDB", unset = here("data", "sr16.gdb"))
 sr16_layer <- "sr16"
 # only the SR16 geometry is used: all polygons are dissolved into one forest mask
 # a pilot run (PILOT set, see pilot_box) writes to its own folder so it never overwrites the full run

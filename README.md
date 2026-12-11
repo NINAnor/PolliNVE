@@ -1,6 +1,6 @@
 # Making map layers available for wild-bee-friendly management of powerline clearings in south-eastern Norway
 Megan Nowell
-2026-12-10
+2026-12-11
 
 - [1. Introduction](#1-introduction)
 - [2. Data sources](#2-data-sources)
@@ -10,6 +10,7 @@ Megan Nowell
 - [6. How to interpret the maps](#6-how-to-interpret-the-maps)
 - [7. Examples](#7-examples)
 - [8. Map limitations](#8-map-limitations)
+- [9. Licence and citation](#9-licence-and-citation)
 
 > [!NOTE]
 >
@@ -564,6 +565,11 @@ delivery. To rerun it:
 ``` bash
 pixi run management   # code/3_spans.R, 4_forest_units.R, 5_raster_summary.R, 6_management_summary.R
 ```
+
+SR16 is not included in the repository. Point to your own copy of the
+SR16 file geodatabase with `SR16_GDB=/path/to/sr16.gdb` in a `.Renviron`
+file in the project folder (git-ignored), or place it at
+`data/sr16.gdb`.
 
 **1. Inputs and checks.** The lines are joined to the clearing width
 lookup (section 2.4). The lookup gives both the total width and the
@@ -1612,3 +1618,30 @@ clearing uncut is not an option.
   unit, into a touching unit of a neighbouring span on the same line
   where possible), whose value was then recalculated, so the fragment’s
   own high value may be diluted.
+
+## 9. Licence and citation
+
+The code, documentation and figures in this repository are © 2026 Norsk
+institutt for naturforskning (NINA) and Norges vassdrags- og
+energidirektorat (NVE), who commissioned the work. They are licensed
+under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
+(see [`LICENSE`](LICENSE)): they may be shared and adapted for
+non-commercial purposes, with credit. Commercial use is not allowed.
+Third-party data (NVE Kraftnett, NIBIO SR16, Kartverket and
+OpenStreetMap map tiles) keep their own licences.
+
+If you use this work, please cite both the analysis and the bee
+prediction models it is built on:
+
+- Nowell, M.S. & Sydenham, M.A.K. 2026. Tilgjengeliggjøring og
+  dokumentering av kartlag for villbie-vennlig skjøtsel i kraftgater på
+  Sørøstlandet. NINA Prosjektnotat 819. Norsk institutt for
+  naturforskning (NINA). Code: <https://github.com/NINAnor/PolliNVE>
+- Sydenham, M.A.K., Moe, S.R. & Eldegard, K. 2020. When context matters:
+  Spatial prediction models of environmental conditions can identify
+  target areas for wild bee habitat management interventions. *Landscape
+  and Urban Planning* 193: 103673.
+  <https://doi.org/10.1016/j.landurbplan.2019.103673>
+
+GitHub’s “Cite this repository” button gives the same references from
+[`CITATION.cff`](CITATION.cff).

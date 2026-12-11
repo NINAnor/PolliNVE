@@ -38,3 +38,6 @@ PolliNVE.html
 # --- OS files ---
 Thumbs.db
 .DS_Store
+
+# machine-specific paths (see _common.R)
+.Renviron
